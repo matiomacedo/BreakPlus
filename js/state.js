@@ -101,15 +101,24 @@ const giftStatusText = (g) => ({ pending: 'Por levantar', claimed: 'Levantado', 
 /* ---------- Menu e carrinho ---------- */
 
 function visibleItems() {
-  /* As preferências alimentares da app "Mais" filtram realmente o menu. */
-  const needs = Object.entries(state.prefs)
-    .filter(([key, on]) => on && ['vegetarian', 'glutenFree', 'lactoseFree'].includes(key))
-    .map(([key]) => key);
-  return allItems().filter((item) =>
-    (state.category === 'Todos' || item.category === state.category) &&
-    (state.period === 'Todos' || (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period))) &&
-    needs.every((need) => (item.dietary || []).includes(need))
-  );
+  /* A preferência vegetariana usa dietary; glúten e leite usam os alergénios. */
+  const allergenNeeds = [
+    state.prefs.glutenFree ? 'gluten' : null,
+    state.prefs.lactoseFree ? 'milk' : null,
+  ].filter(Boolean);
+
+  return allItems().filter((item) => {
+    const matchesCategory = state.category === 'Todos' || item.category === state.category;
+    const matchesPeriod = state.period === 'Todos' ||
+      (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period));
+    const matchesVegetarian = !state.prefs.vegetarian || (item.dietary || []).includes('vegetarian');
+    /* Uma lista ausente é desconhecida; não a tratamos como "sem alergénios". */
+    const matchesAllergens = !allergenNeeds.length || (
+      Array.isArray(item.allergens) && allergenNeeds.every((need) => !item.allergens.includes(need))
+    );
+
+    return matchesCategory && matchesPeriod && matchesVegetarian && matchesAllergens;
+  });
 }
 
 /** Filtros ativos (para o contador e o texto por baixo de "N produtos"). */

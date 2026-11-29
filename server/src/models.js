@@ -23,6 +23,7 @@ const Product = model('Product', new Schema({
   tag: String, tagStyle: String,
   complexity: Number, prepMin: Number,
   badges: [{ _id: false, text: String, style: String }],
+  allergens: [String],
   dietary: [String],
 }));
 

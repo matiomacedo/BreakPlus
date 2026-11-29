@@ -27,6 +27,7 @@ function catalogueFields(item) {
     tag: item.tag || '',
     tagStyle: item.tagStyle || '',
     badges: Array.isArray(item.badges) ? item.badges : [],
+    allergens: Array.isArray(item.allergens) ? item.allergens : [],
     dietary: Array.isArray(item.dietary) ? item.dietary : [],
   };
   if (Number.isFinite(Number(item.complexity))) fields.complexity = Number(item.complexity);
@@ -61,7 +62,12 @@ async function ensureCatalogue() {
     }
     const set = {};
     for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && isMissing(current[key]) && value !== current[key]) set[key] = value;
+      const missing = isMissing(current[key]);
+      /* Registos antigos podem ter allergens: [] gravado pelo default do schema.
+         Se o catálogo local já tem dados, preenche essa lista vazia também. */
+      const emptyAllergens = key === 'allergens' && Array.isArray(value) && value.length > 0 &&
+        Array.isArray(current[key]) && current[key].length === 0;
+      if (value !== undefined && (missing || emptyAllergens) && value !== current[key]) set[key] = value;
     }
     if (Object.keys(set).length) writes.push({ updateOne: { filter: { itemId: item.id }, update: { $set: set } } });
   }
@@ -96,6 +102,7 @@ function productOut(p) {
     badges: Array.isArray(p.badges) ? p.badges.map((b) => (
       typeof b === 'object' ? { text: b.text || '', style: b.style || '' } : { text: String(b), style: '' }
     )) : [],
+    allergens: Array.isArray(p.allergens) ? p.allergens : [],
     dietary: Array.isArray(p.dietary) ? p.dietary : [],
   };
 }
