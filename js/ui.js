@@ -190,6 +190,14 @@ function allergenInfoHTML(item, compact = false) {
     </div>`;
 }
 
+function ratingSummaryHTML(item) {
+  const count = Number(item.ratingCount) || 0;
+  const average = Number(item.ratingAverage) || 0;
+  return count
+    ? `<p class="rating-summary" aria-label="${average.toFixed(1)} em 5, ${count} avaliações"><span aria-hidden="true">★</span> ${average.toFixed(1)} · ${plural(count, 'avaliação', 'avaliações')}</p>`
+    : '<p class="rating-summary muted">Ainda sem avaliações</p>';
+}
+
 function productCardHTML(item, index, animate) {
   const stock = stockOf(item.id);
   return `
@@ -204,6 +212,7 @@ function productCardHTML(item, index, animate) {
           <div class="pr">${eur(item.price)}<small>${escapeHtml(item.priceLabel)}</small></div>
         </div>
         <p class="desc">${escapeHtml(item.description)}</p>
+        ${ratingSummaryHTML(item)}
         ${allergenInfoHTML(item, true)}
         ${badgesHTML(item.badges)}
         <div class="acts">
@@ -251,15 +260,23 @@ function flashAdded(button) {
 function orderRowHTML(o) {
   const cancelled = o.status === 'cancelled';
   const when = o.type === 'reservation' ? `Reserva · ${pickupText(o)}` : o.when;
+  const ratedItems = o.status === 'done'
+    ? Object.keys(o.items || {}).map((id) => findItem(id)).filter(Boolean)
+    : [];
   return `
-    <div class="rw ${cancelled ? 'is-cancelled' : ''}">
-      <div><b>#${escapeHtml(o.ticket)} · ${escapeHtml(when)}</b><small>${escapeHtml(itemsSummary(o.items))}</small></div>
-      <div class="rw-end">
-        <b>${eur(o.total)}</b>
-        ${cancelled
-          ? '<span class="b">Cancelada</span>'
-          : `<button class="ghost" data-action="repeat-order" data-id="${escapeHtml(o.number)}">Repetir</button>`}
+    <div class="history-entry">
+      <div class="rw ${cancelled ? 'is-cancelled' : ''}">
+        <div><b>#${escapeHtml(o.ticket)} · ${escapeHtml(when)}</b><small>${escapeHtml(itemsSummary(o.items))}</small></div>
+        <div class="rw-end">
+          <b>${eur(o.total)}</b>
+          ${cancelled
+            ? '<span class="b">Cancelada</span>'
+            : `<button class="ghost" data-action="repeat-order" data-id="${escapeHtml(o.number)}">Repetir</button>`}
+        </div>
       </div>
+      ${ratedItems.length ? `<div class="rating-history">${ratedItems.map((item) => `
+        <button class="ghost" data-action="open-rating" data-id="${escapeHtml(item.id)}">Avaliar ${escapeHtml(item.name)}</button>`).join('')}
+      </div>` : ''}
     </div>`;
 }
 
@@ -732,9 +749,35 @@ function openItemSheet(item) {
   openSheet(`
     <h2>${escapeHtml(item.name)}</h2>
     <p class="desc">${escapeHtml(item.description)}</p>
+    ${ratingSummaryHTML(item)}
     ${allergenInfoHTML(item)}
     ${badgesHTML(item.badges)}
     ${closeButtonHTML()}`);
+}
+
+async function openRatingSheet(productId) {
+  const item = findItem(productId);
+  if (!item) return toast('Este prato já não está disponível');
+  const result = await Store.getProductRatings(item.id);
+  if (!result.ok) return toast('Não foi possível carregar a avaliação');
+
+  const existing = result.myRating;
+  state.ratingDraft = { productId: item.id, stars: existing?.stars || 0 };
+  openSheet(`
+    <h2>${existing ? 'Editar avaliação' : 'Avaliar prato'}</h2>
+    <p class="desc">${escapeHtml(item.name)}</p>
+    <div class="rating-picker" id="rating-stars" role="group" aria-label="Escolhe de 1 a 5 estrelas">
+      ${[1, 2, 3, 4, 5].map((stars) => `
+        <button type="button" class="rating-star ${stars <= state.ratingDraft.stars ? 'on' : ''}"
+                data-action="set-rating-stars" data-value="${stars}"
+                aria-label="${stars} ${stars === 1 ? 'estrela' : 'estrelas'}"
+                aria-pressed="${stars === state.ratingDraft.stars}">★</button>`).join('')}
+    </div>
+    <label class="rating-label" for="rating-comment">Comentário opcional</label>
+    <textarea class="rating-comment" id="rating-comment" maxlength="200" rows="3"
+              placeholder="O que achaste?">${escapeHtml(existing?.comment || '')}</textarea>
+    <button class="cta cta-full cta-spaced" data-action="submit-rating">${existing ? 'Guardar alterações' : 'Enviar avaliação'}</button>
+    ${closeButtonHTML('Cancelar', 'ghost cta-spaced')}`);
 }
 
 function openTicketSheet(number) {
