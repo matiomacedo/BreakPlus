@@ -8,6 +8,7 @@ const { inTx } = require('./db');
 const { fail, wrap } = require('./http');
 const { r2, barSettings, queueStats, popularItems, clearPopularCache, cancelOrder, USER_FIELDS, orderOut, nextOrderTicket } = require('./orders');
 const { refundExpired, giftOut } = require('./gifts');
+const { sweepReservations } = require('./reservations');
 const { productOut } = require('./catalogue');
 const push = require('./push');
 const realtime = require('./realtime');
@@ -28,6 +29,25 @@ function pickupError(pickupKey, pickupTime, now = clock.now()) {
   if (m < open || m > toMinutes(RESERVATION.todayUntil) || (m - open) % RESERVATION.stepMin) return 'pickup';
   const minuteNow = Math.floor(now / 60000) * 60000;
   return lisbonEpoch(pickupKey, pickupTime) - minuteNow < RESERVATION.minLeadMin * 60000 ? 'lead' : null;
+}
+function barIsOpen(now = clock.now()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Lisbon',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now));
+
+  const hour = parts.find((p) => p.type === 'hour').value;
+  const minute = parts.find((p) => p.type === 'minute').value;
+  const current = toMinutes(`${hour}:${minute}`);
+  const open = toMinutes(BAR.open);
+  const close = toMinutes(BAR.close);
+
+  // Também funciona se o horário atravessar a meia-noite.
+  return open <= close
+    ? current >= open && current < close
+    : current >= open || current < close;
 }
 
 /** Hora de levantamento (ms) calculada no servidor (o `pickupAt` do cliente é ignorado); null se não servir. */
@@ -154,10 +174,10 @@ function studentRouter() {
 
   // Estado da app: só os pedidos e a carteira de quem tem sessão + fila global (tempo de espera) + "Mais pedido"
   r.get('/state', studentAuth, wrap(async (req, res) => {
-    // Um café não levantado há 30 dias volta ao saldo de quem ofereceu (uma vez só).
-    const refunded = await refundExpired();
-    const me = refunded.some((id) => String(id) === String(req.user._id))
-      ? await User.findById(req.user._id) : req.user;
+    // Regras de tempo aplicadas ao ler: ofertas prescritas e reservas não levantadas.
+    await refundExpired();
+    await sweepReservations();
+    const me = await User.findById(req.user._id) || req.user;   // saldo pode ter mudado na limpeza acima
     const [products, set, orders, txs, received, sent, stats, popular, slots] = await Promise.all([
       Product.find().sort('itemId'), barSettings(),
       Order.find({ user: req.user._id }).sort({ number: -1 }).limit(200).populate('user', USER_FIELDS),
@@ -182,7 +202,10 @@ function studentRouter() {
   }));
 
   // Ocupação das horas de reserva de hoje (as reservas são só para o dia atual)
-  r.get('/slots', studentAuth, wrap(async (_req, res) => res.json({ ok: true, ...(await slotsToday()) })));
+  r.get('/slots', studentAuth, wrap(async (_req, res) => {
+    await sweepReservations();                  // uma reserva não levantada liberta o lugar da hora
+    res.json({ ok: true, ...(await slotsToday()) });
+  }));
 
   r.get('/menu', studentAuth, wrap(async (_req, res) =>
     res.json((await Product.find().sort('itemId')).map(productOut))));
@@ -208,6 +231,7 @@ function studentRouter() {
     const out = await inTx(async (session) => {
       const set = await barSettings({}, session);
       if (type === 'now' && set.paused) throw fail('paused');
+      if (type === 'now' && !barIsOpen()) throw fail('closed');
       if (reservation) await takeSlot(pickupKey, pickupTime, session);
       let total = 0;
       for (const [id, qty] of Object.entries(items)) {

@@ -2,7 +2,8 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, stopServer, resetData, call, login, terminal, staff } = require('./helpers');
-const { Product } = require('../src/models');
+const { Product, Order } = require('../src/models');
+const { lisbonDateKey, lisbonEpoch } = require('../src/time');
 
 before(startServer);
 after(stopServer);
@@ -15,6 +16,7 @@ const placeNow = async (token, items = { 1: 2 }) =>
 
 const TERMINAL_ROUTES = [
   ['/state', undefined],
+  ['/summary?day=2026-01-01', undefined],
   ['/orders/101/status', { status: 'ready' }],
   ['/orders/101/notify', {}],
   ['/orders/101/cancel', {}],
@@ -329,4 +331,78 @@ test('chamar a senha e anular também enviam Web Push', async () => {
   }
 
   assert.deepEqual(sent.map((p) => p.tag), [`bp-order-${order.number}-call`, `bp-order-${order.number}-cancel`]);
+});
+
+/* ---------- Resumo do dia ---------- */
+
+const dayKey = () => lisbonDateKey(Date.now());
+const at = (hhmm, key = dayKey()) => lisbonEpoch(key, hhmm);
+
+async function insertSummaryOrder(seq, patch) {
+  const d = dayKey();
+  return Order.collection.insertOne({
+    number: 900 + seq,
+    ticket: seq,
+    ticketDay: d,
+    type: 'now',
+    status: 'done',
+    items: {},
+    total: 0,
+    actions: [],
+    notifiedAt: 0,
+    createdAt: new Date(at('10:00')),
+    updatedAt: new Date(at('10:00')),
+    ...patch,
+  });
+}
+
+test('resumo do dia: contas na API; cancelados não faturam nem contam como vendidos', async () => {
+  const d = dayKey();
+  const yesterday = lisbonDateKey(Date.now() - 86400000);
+
+  await insertSummaryOrder(1, {
+    createdAt: new Date(at('10:00')), status: 'done', items: { '1': 2 }, total: 4.4,
+    queuedAt: at('09:58'), readyAt: at('10:00'),
+  });
+  await insertSummaryOrder(2, {
+    createdAt: new Date(at('11:00')), status: 'done', items: { '2': 1 }, total: 1.6,
+    queuedAt: at('10:59'), readyAt: at('11:00'),
+  });
+  await insertSummaryOrder(3, {
+    createdAt: new Date(at('12:00')), status: 'cancelled', items: { '1': 3 }, total: 6.6,
+    cancelledAt: at('12:05'), cancelledBy: 'staff',
+  });
+  await insertSummaryOrder(4, {
+    type: 'reservation', createdAt: new Date(at('09:00')), status: 'reserved', items: { '1': 1 }, total: 2.2,
+    pickupKey: d, pickupTime: '18:00', pickupAt: at('18:00'),
+  });
+  await insertSummaryOrder(5, {
+    createdAt: new Date(at('09:30', yesterday)), status: 'done', items: { '1': 5 }, total: 11,
+    queuedAt: at('09:20', yesterday), readyAt: at('09:30', yesterday),
+  });
+
+  const r = await terminal(`/summary?day=${d}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.day, d);
+  assert.equal(r.body.orders, 4);                       // 4 pedidos criados hoje, incluindo o cancelado
+  assert.equal(r.body.revenue, 8.2);                    // 4,40 + 1,60 + 2,20; os 6,60 cancelados não contam
+  assert.equal(r.body.cancelled, 1);
+  assert.equal(r.body.avgPrepSec, 90);                  // (120 s + 60 s) / 2
+  assert.equal(r.body.pendingReservations, 1);
+  assert.deepEqual(r.body.products, [{ id: 1, qty: 3 }, { id: 2, qty: 1 }]);
+
+  const byHour = Object.fromEntries(r.body.byHour.map((h) => [h.hour, h]));
+  assert.deepEqual([byHour[9].orders, byHour[10].orders, byHour[11].orders, byHour[12].orders], [1, 1, 1, 1]);
+  assert.equal(byHour[12].revenue, 0);                  // a hora do cancelado não fatura
+  assert.equal(byHour[9].revenue, 2.2);                 // a reserva ainda por levantar já pagou
+});
+
+test('resumo: sem dia usa hoje; dia inválido é recusado', async () => {
+  const r = await terminal('/summary');
+  assert.deepEqual([r.status, r.body.day], [200, dayKey()]);
+
+  for (const day of ['2026-02-30', '2026-1-1', 'ontem', '']) {
+    const bad = await terminal(`/summary?day=${encodeURIComponent(day)}`);
+    assert.deepEqual([day, bad.status, bad.body.reason], [day, 400, 'bad_day']);
+  }
 });

@@ -104,7 +104,10 @@ const cancelOrder = (id, { by, name }, check = () => {}) => inTx(async (session)
   }
   clearPopularCache();
   o.status = 'cancelled'; o.cancelledBy = by; o.cancelledByName = name; o.cancelledAt = Date.now();
-  if (by === 'staff') { o.actions.push({ action: 'cancelled', by: name, at: o.cancelledAt }); o.actions.splice(0, o.actions.length - MAX_ACTIONS); }
+  if (by === 'staff' || by === 'system') {
+    o.actions.push({ action: by === 'system' ? 'no_show' : 'cancelled', by: name, at: o.cancelledAt });
+    o.actions.splice(0, o.actions.length - MAX_ACTIONS);
+  }
   await o.save({ session });
   return o;
 });

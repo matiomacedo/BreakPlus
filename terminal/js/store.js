@@ -7,10 +7,12 @@ const terminalRequest = (path, body) => Auth.api('/api/terminal' + path, body);
 
 const Store = createStore({
   request: terminalRequest,
+  menuPath: '/menu',
   statePath: '/state',
   socketAuth: () => ({ token: Auth.token() }),
   onConnection: (ok, reason) => showConnection(ok, reason),      // em terminal/js/ui.js
-  actions: ({ post }) => ({
+  actions: ({ request, post }) => ({
+    summary: (day) => request(`/summary?day=${encodeURIComponent(day)}`),
     setStatus: (id, status) => post(`/orders/${id}/status`, { status }),
     notify: (id) => post(`/orders/${id}/notify`, {}),
     cancelOrder: (id) => post(`/orders/${id}/cancel`, {}),

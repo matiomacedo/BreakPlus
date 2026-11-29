@@ -1,27 +1,53 @@
-/* Ecrã de login da app dos alunos (email + password → PIN do cartão). Usa os tokens de shared/tokens.css. */
+/* Ecrã de login (email + password → PIN do cartão), usado pela app e pelo terminal.
+   Cores e escalas vêm de shared/tokens.css. Nada aqui altera a paleta Cors. */
+
 .auth { position: fixed; inset: 0; z-index: 9999; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; padding: 20px; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 16px 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; line-height: 20px; }
 .auth[hidden] { display: none; }
 .auth *, .auth *::before, .auth *::after { box-sizing: border-box; }
 /* margin:auto centra o cartão quando cabe e deixa-o rolável quando o teclado ocupa o ecrã. */
-.auth-card { margin: auto; width: 100%; max-width: 360px; display: grid; gap: 16px; text-align: center; }
+.auth-card {
+  margin: auto; width: 100%; max-width: 360px; display: grid; gap: 16px; text-align: center;
+  animation: auth-in .45s var(--ease) backwards;
+}
+@keyframes auth-in { from { opacity: 0; transform: translateY(10px); } }
 .auth-card .logo { height: 41px; width: auto; margin: 0 auto; display: block; }
-.auth-card h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 800; }
+.auth-card h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -.02em; }
 .auth-card p { margin: 0; color: var(--mut); }
 .auth-step { display: grid; gap: 12px; }
 .auth-step[hidden] { display: none; }
-.auth-field { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--bd-strong); background: var(--card); color: var(--ink); font: inherit; font-size: 16px; }
-.auth-field:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
-.auth-btn { min-height: 48px; padding: 10px 16px; border: 0; border-radius: 14px; background: var(--brand); color: var(--onb); font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
-.auth-btn:active { transform: scale(.98); }
-.auth-err { min-height: 20px; color: var(--danger); font-weight: 600; }
+/* 16px é obrigatório: abaixo disso o iOS dá zoom ao focar o campo. */
+.auth-field {
+  width: 100%; min-height: 48px; padding: 10px 14px; border-radius: var(--r-md);
+  border: 1px solid var(--bd-strong); background: var(--card-bg); color: var(--ink);
+  font: inherit; font-size: 16px;
+  transition: border-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+.auth-field:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; border-color: var(--brand); }
+.auth-btn {
+  min-height: 48px; padding: 10px 16px; border: 0; border-radius: var(--r-md);
+  background: var(--brand); color: var(--onb); box-shadow: var(--shadow-brand);
+  font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+.auth-btn:active { transform: scale(.97); }
+.auth-err { min-height: 20px; color: var(--danger); font-weight: 600; }   /* reserva evita salto de layout */
 .auth-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; background: none; border: 0; color: var(--mut); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
-.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bd-strong); transition: background .15s, border-color .15s, transform .15s; }
+.pin-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bd-strong); transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 .pin-dots i.on { background: var(--brand); border-color: var(--brand); transform: scale(1.1); }
 .pin-dots.shake { animation: pin-shake .35s; }
 @keyframes pin-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 280px; width: 100%; margin: 0 auto; }
-.keypad button { min-height: 60px; border-radius: 18px; border: 1px solid var(--bd); background: var(--card); color: var(--ink); font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform .1s; }
+.keypad button {
+  min-height: 60px; border-radius: var(--r-lg); border: 1px solid var(--bd);
+  background: var(--card-bg); color: var(--ink); font-family: inherit; font-size: 22px;
+  font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
 .keypad .back .ic { width: 26px; height: 26px; vertical-align: middle; }
-.keypad button:active { transform: scale(.94); }
+.keypad button:active { transform: scale(.95); }
 .keypad .spacer { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card { animation: none; }
+}
