@@ -132,6 +132,21 @@ test('segunda avaliação do mesmo aluno e prato atualiza a anterior', async () 
   assert.equal(await Rating.countDocuments({ productId: 1 }), 1);
 });
 
+test('avaliações do prato incluem média e contagem no detalhe e no menu', async () => {
+  const { Order } = require('../src/models');
+  const token = await login();
+  const placed = await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } });
+  await Order.updateOne({ number: placed.body.order.number }, { $set: { status: 'done' } });
+  await call('/api/ratings', { token, body: { productId: 1, stars: 4, comment: 'Gostei' } });
+
+  const detail = await call('/api/products/1/ratings', { token });
+  const state = await call('/api/state', { token });
+  const menuProduct = state.body.products.find((product) => product.itemId === 1);
+
+  assert.deepEqual([detail.status, detail.body.average, detail.body.count], [200, 4, 1]);
+  assert.deepEqual([menuProduct.ratingAverage, menuProduct.ratingCount], [4, 1]);
+});
+
 test('o primeiro pedido do dia recebe a senha 1 e as seguintes sobem; o número único continua a crescer', async () => {
   const token = await login();
   const a = (await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } })).body.order;
