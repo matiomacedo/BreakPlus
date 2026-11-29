@@ -2,7 +2,7 @@
    de um aluno/docente; /auth/me serve qualquer papel (o terminal também valida a sessão aqui). */
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { User, Product, Order, Transaction, PushSubscription, Slot, Gift } = require('./models');
+const { User, Product, Order, Transaction, PushSubscription, Slot, Gift, Rating } = require('./models');
 const { verify, sign, auth, studentAuth, takeAttempt, failAttempt, lockMinutes, publicUser, SECRET, MAX_FAILS } = require('./auth');
 const { inTx } = require('./db');
 const { fail, wrap } = require('./http');
@@ -189,6 +189,43 @@ function studentRouter() {
   r.get('/orders/mine', studentAuth, wrap(async (req, res) => {
     const orders = await Order.find({ user: req.user._id }).sort({ number: -1 }).populate('user', USER_FIELDS);
     res.json(orders.map((o) => orderOut(o, req.user._id)));
+  }));
+
+  /* ---------- Avaliações ---------- */
+
+  r.post('/ratings', studentAuth, wrap(async (req, res) => {
+    const productId = Number(req.body?.productId);
+    const stars = Number(req.body?.stars);
+    const comment = req.body?.comment === undefined ? '' : req.body.comment;
+
+    if (!Number.isInteger(productId) || productId <= 0) throw fail('product');
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw fail('rating');
+    if (typeof comment !== 'string' || comment.trim().length > 200) throw fail('comment');
+
+    const productExists = await Product.exists({ itemId: productId });
+    if (!productExists) throw fail('product', {}, 404);
+
+    const completedOrder = await Order.exists({
+      user: req.user._id,
+      status: 'done',
+      [`items.${productId}`]: { $gt: 0 },
+    });
+    if (!completedOrder) throw fail('rating_forbidden', {}, 403);
+
+    const rating = await Rating.findOneAndUpdate(
+      { user: req.user._id, productId },
+      { $set: { stars, comment: comment.trim() } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+    res.json({
+      ok: true,
+      rating: {
+        productId: rating.productId,
+        stars: rating.stars,
+        comment: rating.comment,
+        updatedAt: rating.updatedAt,
+      },
+    });
   }));
 
   /* ---------- Pedidos ---------- */
