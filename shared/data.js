@@ -7,8 +7,7 @@
    A fila atual (tempo de espera) é calculada pelo servidor a partir dos pedidos em curso (ver shared/api.js). */
 const BAR = {
   name: 'Bar Central ESTG',
-  status: 'Aberto agora',
-  open: '08:00',
+  open: '8:00',
   close: '20:00',
   prep: '~5 min',
 };
@@ -25,6 +24,8 @@ const RESERVATION = {
   stepMin: 30,            // intervalo entre horas disponíveis
   minLeadMin: 30,         // antecedência mínima para reservar (só afeta "hoje")
   cancelBeforeMin: 30,    // até quanto tempo antes se pode cancelar com reembolso
+  autoQueueBeforeMin: 10, // entra na fila sozinha 10 min antes da hora marcada
+  noShowGraceMin: 30,     // não levantada 30 min depois da hora → cancela e reembolsa
   todayUntil: '18:00',    // no dia atual, a última hora de levantamento é 18:00
   slotCapacity: 10,       // máximo de reservas por hora de levantamento (o servidor recusa as seguintes)
 };
@@ -58,7 +59,7 @@ const ALLERGENS = [
    - badges:   [{ text, style }] — style: 'veg' (verde), 'warn' (amarelo) ou omitido.
    - allergens: identificadores da lista ALLERGENS; valores provisórios a validar com o bar.
    - periods:  em que filtros de "Período" o prato aparece ("Destaques" = os mais pedidos, calculado). */
-const ITEMS = [
+let ITEMS = [
   {
     id: 1,
     complexity: 4,            // 1–5: usado pela fila com prioridade justa (shared/queue.js)
@@ -175,6 +176,7 @@ const ITEMS = [
     periods: ['Almoço', 'Jantar', 'Bar'],
   },
 ];
+const DEFAULT_ITEMS = new Map(ITEMS.map((item) => [String(item.id), item]));
 
 /* Preferências alimentares de cada produto: alimentam os interruptores do ecrã "Mais". */
 const DIETARY = {

@@ -8,6 +8,8 @@ const { barSettings, queueStats, findOrder, pushAction, ticketOf, cancelOrder, U
 const push = require('./push');
 const { staffAuth } = require('./auth');
 const realtime = require('./realtime');
+const { daySummary } = require('./summary');
+const { sweepReservations } = require('./reservations');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
 
@@ -25,8 +27,13 @@ function terminalRouter() {
 
   r.use(staffAuth);
 
+  r.get('/menu', wrap(async (_req, res) => {
+    res.json(await Product.find().sort('itemId'));
+  }));
+
   // Estado do bar: todos os pedidos, stock, pausa e fila (sem carteiras nem dados de utilizadores)
   r.get('/state', wrap(async (_req, res) => {
+    await sweepReservations();                   // o balcão vê logo as reservas atrasadas/canceladas
     const [products, set, orders, stats] = await Promise.all([
       Product.find().sort('itemId'), barSettings(),
       Order.find().sort({ number: -1 }).limit(200).populate('user', USER_FIELDS),
@@ -74,6 +81,10 @@ function terminalRouter() {
     const rating = await Rating.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     if (!rating) throw fail('not_found', {}, 404);
     res.json({ ok: true, ratingId: String(rating._id), commentHidden: rating.commentHidden });
+  // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
+  r.get('/summary', wrap(async (req, res) => {
+    const day = req.query.day === undefined ? undefined : req.query.day;
+    res.json(await daySummary(day));
   }));
 
   r.post('/orders/:id/status', wrap(async (req, res) => {

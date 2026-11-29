@@ -98,6 +98,9 @@
 
     <div class="actions">
       <div class="terminal-id"><b>Terminal Balcão 1</b><small id="staff-name">Operacional</small></div>
+      <button class="btn soft" id="summary-btn" data-act="summary" title="Resumo do dia">
+        <svg class="ic"><use href="#i-history"/></svg><span>Resumo</span>
+      </button>
       <button class="btn soft" id="pause-btn" data-act="pause" title="Pausar pedidos na hora">
         <svg class="ic"><use href="#i-pause"/></svg><span id="pause-label">Pausar</span>
       </button>
@@ -202,6 +205,23 @@
         <button class="btn ghost" data-act="modal-close">Voltar</button>
         <button class="btn danger" id="modal-ok" data-act="modal-ok"></button>
       </div>
+    </div>
+  </div>
+
+  <!-- Resumo do dia: abre por cima da fila, que continua a correr e a atualizar por trás. -->
+  <div class="summary" id="summary" aria-hidden="true" hidden>
+    <div class="summary-sheet" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+      <header class="summary-head">
+        <div>
+          <span class="cl">Fecho do turno</span>
+          <h2 id="summary-title">Resumo do dia</h2>
+        </div>
+        <div class="summary-tools">
+          <label class="summary-date"><span>Dia</span><input type="date" id="summary-day"></label>
+          <button class="btn soft" data-act="summary-close">Fechar</button>
+        </div>
+      </header>
+      <div class="summary-body" id="summary-body" aria-live="polite"></div>
     </div>
   </div>
 
