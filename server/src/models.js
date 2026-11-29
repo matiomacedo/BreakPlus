@@ -96,5 +96,14 @@ const Setting = model('Setting', new Schema({
   ticketDay: String, lastTicket: { type: Number, default: 0 },
   vapidPublicKey: String, vapidPrivateKey: String,
 }));
+const RatingSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  productId: { type: Number, required: true },
+  stars: { type: Number, required: true, min: 1, max: 5 },
+  comment: { type: String, trim: true, maxlength: 200, default: '' },
+}, { timestamps: true });
 
-module.exports = { User, Product, Order, Gift, Transaction, PushSubscription, Setting, Slot };
+RatingSchema.index({ user: 1, productId: 1 }, { unique: true });
+const Rating = model('Rating', RatingSchema);
+
+module.exports = { User, Product, Order, Gift, Transaction, PushSubscription, Setting, Slot, Rating };
