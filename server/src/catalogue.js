@@ -27,6 +27,7 @@ function catalogueFields(item) {
     tag: item.tag || '',
     tagStyle: item.tagStyle || '',
     badges: Array.isArray(item.badges) ? item.badges : [],
+    allergens: Array.isArray(item.allergens) ? item.allergens : [],
     dietary: Array.isArray(item.dietary) ? item.dietary : [],
   };
   if (Number.isFinite(Number(item.complexity))) fields.complexity = Number(item.complexity);
@@ -96,6 +97,7 @@ function productOut(p) {
     badges: Array.isArray(p.badges) ? p.badges.map((b) => (
       typeof b === 'object' ? { text: b.text || '', style: b.style || '' } : { text: String(b), style: '' }
     )) : [],
+    allergens: Array.isArray(p.allergens) ? p.allergens : [],
     dietary: Array.isArray(p.dietary) ? p.dietary : [],
   };
 }

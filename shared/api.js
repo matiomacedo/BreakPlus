@@ -54,6 +54,7 @@ function normalizeProduct(p) {
     tag: p.tag || '',
     tagStyle: p.tagStyle || '',
     badges: Array.isArray(p.badges) ? p.badges : [],
+    allergens: Array.isArray(p.allergens) ? p.allergens : [],
     dietary: Array.isArray(p.dietary) ? p.dietary : [],
   };
 }

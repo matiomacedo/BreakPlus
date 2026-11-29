@@ -56,6 +56,7 @@ const ALLERGENS = [
    - tagStyle: 'green' para a etiqueta verde (omitir = etiqueta dourada).
    - meta:     texto no canto da imagem (tempo, volume...). Opcional.
    - badges:   [{ text, style }] — style: 'veg' (verde), 'warn' (amarelo) ou omitido.
+   - allergens: identificadores da lista ALLERGENS; valores provisórios a validar com o bar.
    - periods:  em que filtros de "Período" o prato aparece ("Destaques" = os mais pedidos, calculado). */
 const ITEMS = [
   {
@@ -67,6 +68,7 @@ const ITEMS = [
     subtitle: 'Tostas especiais',
     name: 'Tosta Mista em Pão Rústico',
     description: 'Pão alentejano tostado, queijo flamengo derretido e fiambre da perna.',
+    allergens: ['gluten', 'milk'], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 2.20,
     priceLabel: 'Bar Estudante',
     meta: '~4 min',
@@ -82,6 +84,7 @@ const ITEMS = [
     subtitle: 'Pastelaria salgada',
     name: 'Croissant Misto Quentinho',
     description: 'Massa folhada artesanal tostada, queijo derretido e fiambre.',
+    allergens: ['gluten', 'milk'], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 1.60,
     priceLabel: 'Preço Bar',
     tag: 'Fornada recente',
@@ -98,6 +101,7 @@ const ITEMS = [
     subtitle: 'Pastelaria doce',
     name: 'Donut Glaze com Cobertura de Chocolate',
     description: 'Massa fofa e macia com cobertura de cacau belga e acabamento nevado.',
+    allergens: ['gluten'], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 1.30,
     priceLabel: 'Preço Bar',
     tag: 'Pastelaria do dia',
@@ -113,6 +117,7 @@ const ITEMS = [
     subtitle: 'Sumos & vitaminas',
     name: 'Sumo de Laranja Natural',
     description: 'Laranjas do Algarve espremidas no momento do pedido. Sem açúcares adicionados.',
+    allergens: [], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 1.80,
     priceLabel: 'Preço Bar',
     tag: '100% fruta',
@@ -130,6 +135,7 @@ const ITEMS = [
     subtitle: 'Bebidas frescas',
     name: 'Frize Limão / Groselha',
     description: 'Água mineral natural gaseificada com aroma refrescante de limão ou groselha.',
+    allergens: [], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 1.35,
     priceLabel: 'Preço Bar',
     tag: 'Fresco',
@@ -145,6 +151,7 @@ const ITEMS = [
     subtitle: 'Menu pequeno-almoço / lanche',
     name: 'Café Espresso + Pastel de Nata',
     description: 'Espresso Delta de lote superior acompanhado pelo autêntico pastel de nata estaladiço com canela.',
+    allergens: ['gluten', 'eggs', 'milk'], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 1.20,
     priceLabel: 'Preço Combo',
     tag: 'Combo económico',
@@ -160,6 +167,7 @@ const ITEMS = [
     subtitle: 'Café',
     name: 'Café Espresso',
     description: 'Espresso Delta de lote superior. Podes oferecer um a um colega na aba Mais.',
+    allergens: [], // Provisório: confirmar ingredientes e contaminação cruzada com o bar.
     price: 0.80,
     priceLabel: 'Preço Bar',
     meta: '~1 min',
