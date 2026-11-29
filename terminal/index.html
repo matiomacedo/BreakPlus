@@ -48,6 +48,7 @@
       <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
       <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
       <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14"/><path d="M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5C11 6 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.5-2.5C13 6 12 7 12 7Z"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
       <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/></symbol>
@@ -93,6 +94,9 @@
 
     <div class="actions">
       <div class="terminal-id"><b>Terminal Balcão 1</b><small id="staff-name">Operacional</small></div>
+      <button class="btn soft" id="summary-btn" data-act="summary" title="Resumo do dia">
+        <svg class="ic"><use href="#i-history"/></svg><span>Resumo</span>
+      </button>
       <button class="btn soft" id="pause-btn" data-act="pause" title="Pausar pedidos na hora">
         <svg class="ic"><use href="#i-pause"/></svg><span id="pause-label">Pausar</span>
       </button>
@@ -185,6 +189,23 @@
         <button class="btn ghost" data-act="modal-close">Voltar</button>
         <button class="btn danger" id="modal-ok" data-act="modal-ok"></button>
       </div>
+    </div>
+  </div>
+
+  <!-- Resumo do dia: abre por cima da fila, que continua a correr e a atualizar por trás. -->
+  <div class="summary" id="summary" aria-hidden="true" hidden>
+    <div class="summary-sheet" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+      <header class="summary-head">
+        <div>
+          <span class="cl">Fecho do turno</span>
+          <h2 id="summary-title">Resumo do dia</h2>
+        </div>
+        <div class="summary-tools">
+          <label class="summary-date"><span>Dia</span><input type="date" id="summary-day"></label>
+          <button class="btn soft" data-act="summary-close">Fechar</button>
+        </div>
+      </header>
+      <div class="summary-body" id="summary-body" aria-live="polite"></div>
     </div>
   </div>
 

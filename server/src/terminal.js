@@ -3,10 +3,13 @@
 const express = require('express');
 const { Product, Order } = require('./models');
 const { fail, wrap } = require('./http');
+const { productOut } = require('./catalogue');
 const { barSettings, queueStats, findOrder, pushAction, ticketOf, cancelOrder, USER_FIELDS, currentCustomer } = require('./orders');
 const push = require('./push');
 const { staffAuth } = require('./auth');
 const realtime = require('./realtime');
+const { daySummary } = require('./summary');
+const { sweepReservations } = require('./reservations');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
 
@@ -30,16 +33,24 @@ function terminalRouter() {
 
   // Estado do bar: todos os pedidos, stock, pausa e fila (sem carteiras nem dados de utilizadores)
   r.get('/state', wrap(async (_req, res) => {
+    await sweepReservations();                   // o balcão vê logo as reservas atrasadas/canceladas
     const [products, set, orders, stats] = await Promise.all([
-      Product.find(), barSettings(),
+      Product.find().sort('itemId'), barSettings(),
       Order.find().sort({ number: -1 }).limit(200).populate('user', USER_FIELDS),
       queueStats(),
     ]);
     res.json({
       stock: Object.fromEntries(products.map((p) => [p.itemId, p.stock])),
+      products: products.map(productOut),          // o terminal mostra exatamente o que está na BD
       paused: set.paused, ...stats,
       orders: orders.map(terminalOrder),
     });
+  }));
+
+  // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
+  r.get('/summary', wrap(async (req, res) => {
+    const day = req.query.day === undefined ? undefined : req.query.day;
+    res.json(await daySummary(day));
   }));
 
   r.post('/orders/:id/status', wrap(async (req, res) => {
@@ -60,7 +71,9 @@ function terminalRouter() {
     // Aviso imediato ao aluno (chega mesmo com a app fechada).
     if (status === 'ready' && prev !== 'ready') {
       push.notifyUser(updated.user, {
-        title: `Pedido #${ticketOf(updated)} pronto!`,
+        title: updated.giftFromName
+          ? `Café oferecido por ${updated.giftFromName} pronto!`
+          : `Pedido #${ticketOf(updated)} pronto!`,
         body: 'Levanta no balcão e mostra a senha.',
         tag: `bp-order-${updated.number}-ready`,
       });
@@ -92,7 +105,7 @@ function terminalRouter() {
     realtime.orderChanged(o.user);
     push.notifyUser(o.user, {
       title: `Pedido #${ticketOf(o)} cancelado`,
-      body: 'O valor foi devolvido ao teu saldo.',
+      body: o.giftCode ? 'O bar anulou este café oferecido.' : 'O valor foi devolvido ao teu saldo.',
       tag: `bp-order-${o.number}-cancel`,
     });
     await o.populate('user', USER_FIELDS);

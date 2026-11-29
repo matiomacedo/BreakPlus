@@ -45,13 +45,13 @@ function setMenuFromApi(products) {
 
 /** items = { [idDoPrato]: quantidade } */
 const itemsTotal = (items) =>
-  Object.entries(items).reduce((sum, [id, qty]) => sum + qty * findItem(id).price, 0);
+  Object.entries(items).reduce((sum, [id, qty]) => sum + qty * (findItem(id)?.price || 0), 0);
 
 const itemsCount = (items) => Object.values(items).reduce((sum, qty) => sum + qty, 0);
 
 /** "2× Tosta Mista..., 1× Sumo..." */
 const itemsSummary = (items) =>
-  Object.entries(items).map(([id, qty]) => `${qty}× ${findItem(id).name}`).join(', ');
+  Object.entries(items).map(([id, qty]) => `${qty}× ${findItem(id)?.name || 'Produto'}`).join(', ');
 
 /* ---------- Datas e horas ---------- */
 

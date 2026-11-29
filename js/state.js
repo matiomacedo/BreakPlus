@@ -51,6 +51,9 @@ const state = {
 
   topupAmount: 10,
 
+  // Rascunho da oferta de café (email → contacto confirmado → mensagem)
+  gift: { email: '', message: '', contact: null },
+
   // Preferências (ecrã "Mais"), persistidas em localStorage
   prefs: loadPrefs(),
 };
@@ -67,6 +70,14 @@ const isPaused = () => db().paused;
 /** "Mais pedido": calculado no servidor a partir dos pedidos reais (vazio sem pedidos suficientes). */
 const isPopular = (id) => (db().popular || []).includes(id);
 
+/* ---------- Cafés oferecidos (issue #11) ---------- */
+
+const receivedGifts = () => (db().gifts?.received || []).filter((g) => g.status === 'pending');
+const sentGifts = () => db().gifts?.sent || [];
+/** Preço do café oferecido: o servidor envia o preço real da base de dados. */
+const giftPrice = () => db().giftPrice ?? findItem(GIFT.itemId)?.price ?? 0.8;
+const giftStatusText = (g) => ({ pending: 'Por levantar', claimed: 'Levantado', refunded: 'Reembolsado' }[g.status] || g.status);
+
 /* ---------- Menu e carrinho ---------- */
 
 function visibleItems() {
@@ -74,7 +85,7 @@ function visibleItems() {
   const needs = Object.entries(state.prefs)
     .filter(([key, on]) => on && ['vegetarian', 'glutenFree', 'lactoseFree'].includes(key))
     .map(([key]) => key);
-  return ITEMS.filter((item) =>
+  return allItems().filter((item) =>
     (state.category === 'Todos' || item.category === state.category) &&
     (state.period === 'Todos' || (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period))) &&
     needs.every((need) => (item.dietary || []).includes(need))

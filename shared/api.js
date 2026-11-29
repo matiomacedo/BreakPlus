@@ -30,9 +30,43 @@ async function requestJson(path, { body, headers = {} } = {}) {
   return { status: res.status, data };
 }
 
+/* ---------- Catálogo: o que a API devolve é a fonte verdadeira ---------- */
+
+/** Produto da BD → objeto que as duas apps sabem desenhar. Campos ausentes ficam vazios
+    (o placeholder das vistas entra em ação); não se inventam dados locais aqui. */
+function normalizeProduct(p) {
+  const price = Number(p.price);
+  const photo = String(p.photo || p.image || '').trim();
+  return {
+    ...p,
+    id: p.itemId ?? p.id,
+    itemId: p.itemId ?? p.id,
+    name: p.name || 'Produto',
+    price: Number.isFinite(price) ? price : 0,
+    category: p.category || '',
+    periods: Array.isArray(p.periods) ? p.periods : [],
+    photo,
+    image: photo,
+    subtitle: p.subtitle || '',
+    description: p.description || '',
+    priceLabel: p.priceLabel || '',
+    meta: p.meta || '',
+    tag: p.tag || '',
+    tagStyle: p.tagStyle || '',
+    badges: Array.isArray(p.badges) ? p.badges : [],
+    dietary: Array.isArray(p.dietary) ? p.dietary : [],
+  };
+}
+
+/** Só é chamado quando a resposta (ou a cache) traz `products`: uma lista vazia
+    também é válida e não deve fazer a app recorrer ao catálogo antigo. */
+function setProducts(products) {
+  window.BREAKPLUS_PRODUCTS = Array.isArray(products) ? products.map(normalizeProduct) : null;
+}
+
 /**
  * request(path, body?) → resposta JSON do servidor
- * actions({ post, withOrder }) → ações de escrita desta app (ficam no objeto devolvido)
+ * actions({ request, post, withOrder }) → ações de escrita desta app (ficam no objeto devolvido)
  * onConnection(ok, reason) → chamado a cada atualização (para mostrar erros de ligação)
  * cacheKey → opcional: guarda a última resposta em localStorage para abrir sem rede
  * socketAuth() → credenciais do Socket.IO ({ token }); sem isto, só polling
@@ -42,17 +76,38 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
     const d = new Date(ts), t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     return d.toDateString() === new Date().toDateString() ? `Hoje · ${t}` : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${t}`;
   };
-  const TX_LABEL = { topup: () => 'Carregamento de saldo', refund: (t) => `Reembolso · pedido #${t.ticket ?? t.order}`, order: (t) => `Pedido #${t.ticket ?? t.order}` };
+  const TX_LABEL = {
+    topup: () => 'Carregamento de saldo',
+    refund: (t) => `Reembolso · pedido #${t.ticket ?? t.order}`,
+    order: (t) => `Pedido #${t.ticket ?? t.order}`,
+    gift: (t) => `Café oferecido a ${t.giftName || 'um colega'}`,
+    gift_refund: () => 'Reembolso · café não levantado',
+  };
 
   // ticket: senha do dia (os pedidos antigos, sem senha, mostram o número sequencial)
   const normOrder = (o) => ({ ...o, ticket: o.ticket ?? o.number, when: whenText(o.createdAt), notifiedAt: o.notifiedAt || 0 });
-  const normWallet = (w) => ({ balance: w.balance, transactions: w.transactions.map((t) => ({ label: TX_LABEL[t.kind](t), when: whenText(t.createdAt), value: t.amount })) });
-  const emptyState = () => ({ stock: {}, paused: false, queueSize: 0, avgPrepSec: null, wallet: { balance: 0, transactions: [] }, orders: [] });
-  const hydrate = (r) => ({
-    ...r,
-    orders: Array.isArray(r.orders) ? r.orders.map(normOrder) : [],
-    wallet: r.wallet ? normWallet(r.wallet) : emptyState().wallet,
+  const normGift = (g) => ({ ...g, when: whenText(g.createdAt) });
+  const normWallet = (w) => ({ balance: w.balance, transactions: w.transactions.map((t) => ({
+    label: (TX_LABEL[t.kind] || (() => 'Movimento de saldo'))(t), when: whenText(t.createdAt), value: t.amount,
+  })) });
+  const emptyState = () => ({
+    stock: {}, paused: false, queueSize: 0, avgPrepSec: null,
+    products: [], wallet: { balance: 0, transactions: [] }, orders: [],
+    gifts: { received: [], sent: [] },
   });
+  const hydrate = (r) => {
+    if (Array.isArray(r.products)) setProducts(r.products);   // API/Atlas manda no catálogo
+    return {
+      ...r,
+      products: Array.isArray(r.products) ? r.products.map(normalizeProduct) : [],
+      orders: Array.isArray(r.orders) ? r.orders.map(normOrder) : [],
+      wallet: r.wallet ? normWallet(r.wallet) : emptyState().wallet,
+      gifts: {
+        received: Array.isArray(r.gifts?.received) ? r.gifts.received.map(normGift) : [],
+        sent: Array.isArray(r.gifts?.sent) ? r.gifts.sent.map(normGift) : [],
+      },
+    };
+  };
 
   /** Última resposta boa (para a app abrir com dados quando não há rede). */
   function readCache() {
@@ -170,6 +225,6 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
     refresh,
 
     /* escrita (assíncrona: devolve o resultado do servidor) */
-    ...actions({ post, withOrder }),
+    ...actions({ request, post, withOrder }),
   };
 }

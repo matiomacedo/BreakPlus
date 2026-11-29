@@ -13,11 +13,20 @@ const BAR = {
   prep: '~5 min',
 };
 
+/* Regras do café oferecido a um colega (o preço vem sempre do produto no servidor). */
+const GIFT = {
+  itemId: 7,          // "Café Espresso" no catálogo abaixo
+  expireDays: 30,     // uma oferta não levantada é reembolsada ao autor passado este prazo
+  maxMessage: 120,    // mensagem opcional curta
+};
+
 /* Regras das reservas (levantamento mais tarde, pago com saldo). */
 const RESERVATION = {
   stepMin: 30,            // intervalo entre horas disponíveis
   minLeadMin: 30,         // antecedência mínima para reservar (só afeta "hoje")
   cancelBeforeMin: 30,    // até quanto tempo antes se pode cancelar com reembolso
+  autoQueueBeforeMin: 10, // entra na fila sozinha 10 min antes da hora marcada
+  noShowGraceMin: 30,     // não levantada 30 min depois da hora → cancela e reembolsa
   todayUntil: '18:00',    // no dia atual, a última hora de levantamento é 18:00
   slotCapacity: 10,       // máximo de reservas por hora de levantamento (o servidor recusa as seguintes)
 };
@@ -128,6 +137,21 @@ let ITEMS = [
     badges: [{ text: 'Delta Cafés' }, { text: 'Canela & Açúcar', style: 'warn' }],
     periods: ['Almoço'],
   },
+  {
+    id: 7,
+    complexity: 1,
+    prepMin: 1,
+    image: 'images/cafe.png',  // foto do café; se faltar, aparece o ícone neutro
+    category: 'Bebidas',
+    subtitle: 'Café',
+    name: 'Café Espresso',
+    description: 'Espresso Delta de lote superior. Podes oferecer um a um colega na aba Mais.',
+    price: 0.80,
+    priceLabel: 'Preço Bar',
+    meta: '~1 min',
+    badges: [{ text: 'Delta Cafés' }],
+    periods: ['Almoço', 'Jantar', 'Bar'],
+  },
 ];
 const DEFAULT_ITEMS = new Map(ITEMS.map((item) => [String(item.id), item]));
 
@@ -139,6 +163,7 @@ const DIETARY = {
   4: ['vegetarian', 'glutenFree', 'lactoseFree'],       // sumo de laranja
   5: ['vegetarian', 'glutenFree', 'lactoseFree'],       // água com aroma
   6: ['vegetarian'],                                   // café + pastel de nata
+  7: ['vegetarian', 'glutenFree', 'lactoseFree'],       // espresso
 };
 ITEMS.forEach((item) => { item.dietary = DIETARY[item.id] || []; });
 
@@ -147,4 +172,12 @@ const TOPUP_AMOUNTS = [5, 10, 20, 50];
 /* As fotos estão em images/ na raiz do projeto. A app do terminal vive em terminal/,
    por isso o <html> dela tem data-base="../" para os caminhos continuarem a funcionar. */
 const ASSET_BASE = document.documentElement.dataset.base || '';
-const imageUrl = (item) => (item.image ? ASSET_BASE + item.image : '');
+
+/** Foto do produto: a foto da BD (`photo`) manda; `image` é só o fallback local. */
+function imageUrl(item) {
+  const src = String(item?.photo || item?.image || '').trim();
+  if (!src) return '';
+  // URLs completas, caminhos absolutos e data URIs não levam a pasta de assets.
+  if (/^(?:[a-z]+:)?\/\//i.test(src) || src.startsWith('/') || src.startsWith('data:')) return src;
+  return ASSET_BASE + src;
+}
