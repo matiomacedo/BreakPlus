@@ -221,6 +221,11 @@ body.has-tray .app { padding-bottom: calc(156px + env(safe-area-inset-bottom, 0p
 .row { display: flex; justify-content: space-between; gap: 12px; }
 .desc { color: var(--mut); margin: 8px 0 12px; }
 .desc-flush { margin: 0; }
+.allergen-note { color: var(--mut); font-size: 14px; line-height: 20px; margin: 8px 0 12px; }
+.allergen-note b { color: var(--ink); }
+.allergen-list { margin: 16px 0; }
+.allergen-list ul { display: grid; gap: 8px; list-style: none; margin: 8px 0 0; padding: 0; }
+.allergen-list li { color: var(--ink); font-size: 15px; line-height: 21px; }
 
 
 /* 6. VISTA BAR ------------------------------------------------------------ */

@@ -167,6 +167,29 @@ function productImageHTML(item, stock) {
     </div>`;
 }
 
+function allergenInfoHTML(item, compact = false) {
+  const entries = (Array.isArray(item.allergens) ? item.allergens : [])
+    .map((id) => ALLERGENS.find((allergen) => allergen.id === id))
+    .filter(Boolean);
+
+  if (!entries.length) return '<p class="allergen-note">Sem alergénios</p>';
+
+  if (compact) {
+    const names = entries.map((allergen) =>
+      `<span aria-label="${escapeHtml(allergen.name)}">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}`
+    ).join(' · ');
+    return `<p class="allergen-note"><b>Contém:</b> ${names}</p>`;
+  }
+
+  return `
+    <div class="allergen-list">
+      <div class="cl">Alergénios</div>
+      <ul>${entries.map((allergen) => `
+        <li><span aria-hidden="true">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}</li>`).join('')}
+      </ul>
+    </div>`;
+}
+
 function productCardHTML(item, index, animate) {
   const stock = stockOf(item.id);
   return `
@@ -181,6 +204,7 @@ function productCardHTML(item, index, animate) {
           <div class="pr">${eur(item.price)}<small>${escapeHtml(item.priceLabel)}</small></div>
         </div>
         <p class="desc">${escapeHtml(item.description)}</p>
+        ${allergenInfoHTML(item, true)}
         ${badgesHTML(item.badges)}
         <div class="acts">
           <button class="ghost" data-action="show-item" data-id="${escapeHtml(item.id)}">Detalhes</button>
@@ -708,6 +732,7 @@ function openItemSheet(item) {
   openSheet(`
     <h2>${escapeHtml(item.name)}</h2>
     <p class="desc">${escapeHtml(item.description)}</p>
+    ${allergenInfoHTML(item)}
     ${badgesHTML(item.badges)}
     ${closeButtonHTML()}`);
 }
