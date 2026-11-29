@@ -24,6 +24,9 @@ const ui = {
 /* ---------- Tempo ---------- */
 
 const minutesSince = (ts) => Math.floor((Date.now() - ts) / 60000);
+const lisbonClock = (ms) => new Intl.DateTimeFormat('pt-PT', {
+  timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit',
+}).format(new Date(ms));
 
 function sinceText(ts) {
   const m = minutesSince(ts);
@@ -297,15 +300,20 @@ function renderOrders() {
 
 function reservationCardHTML(o) {
   const when = pickupDate(o);
-  const soon = o.status === 'reserved' && when - Date.now() <= 20 * 60000;
   const queued = o.status !== 'reserved';
+  // A hora marcada já passou: destaque vermelho com a hora limite do reembolso automático.
+  const overdue = !queued && when <= Date.now();
+  const soon = !queued && !overdue && when - Date.now() <= 20 * 60000;
   const isNew = !ui.first && !ui.known.has(o.number);
+  const refundAt = lisbonClock(when.getTime() + (RESERVATION.noShowGraceMin || 30) * 60000);
   const status = queued
     ? `<span class="pill state s-${escapeHtml(o.status)}">Na fila · ${STEP_LABEL[o.status]}</span>`
-    : `<span class="pill ${soon ? 'late' : ''}">${soon ? 'Preparar já' : 'Reservado'}</span>`;
+    : overdue
+      ? `<span class="pill late">Atrasada · reembolso às ${refundAt}</span>`
+      : `<span class="pill ${soon ? 'late' : ''}">${soon ? 'Preparar já' : 'Reservado'}</span>`;
 
   return `
-  <article class="resv ${soon ? 'soon' : ''} ${queued ? 'queued' : ''} ${isNew ? 'rise' : ''}" data-number="${escapeHtml(o.number)}">
+  <article class="resv ${overdue ? 'overdue' : soon ? 'soon' : ''} ${queued ? 'queued' : ''} ${isNew ? 'rise' : ''}" data-number="${escapeHtml(o.number)}">
     <div class="when">
       <b>${escapeHtml(o.pickupTime)}</b>
       <span class="pill" data-until="${when.getTime()}">${untilText(when)}</span>
@@ -437,6 +445,88 @@ function toast(title, message = '') {
   $('#toast').classList.add('show');
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => $('#toast').classList.remove('show'), 3800);
+}
+
+/* ==========================================================================
+   Resumo do dia
+   O painel é só leitura: a Store continua a atualizar a fila por trás.
+   ========================================================================== */
+
+/* Dia de Lisboa, independentemente do fuso do computador do balcão. */
+const summaryToday = () => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(new Date());
+
+function showSummary() {
+  const input = $('#summary-day');
+  input.max = summaryToday();
+  input.value = input.max;                       // cada abertura começa em hoje
+  $('#summary-body').innerHTML = '<p class="summary-empty">A calcular o resumo…</p>';
+  const panel = $('#summary');
+  panel.hidden = false;
+  requestAnimationFrame(() => panel.classList.add('show'));
+  panel.setAttribute('aria-hidden', 'false');
+}
+
+function hideSummary() {
+  const panel = $('#summary');
+  panel.classList.remove('show');
+  panel.setAttribute('aria-hidden', 'true');
+  panel.hidden = true;
+}
+
+function summaryUnavailable() {
+  $('#summary-body').innerHTML = `
+    <div class="summary-empty">
+      <b>Sem ligação ao servidor</b>
+      <span>Não foi possível calcular o resumo. Tenta outra vez.</span>
+    </div>`;
+}
+
+function renderSummary(d) {
+  const metric = (label, value, note) => `
+    <div class="summary-metric">
+      <span>${escapeHtml(label)}</span>
+      <b>${value}</b>
+      ${note ? `<small>${escapeHtml(note)}</small>` : ''}
+    </div>`;
+
+  const products = d.products.length
+    ? d.products.map((p) => {
+      const item = findItem(p.id);
+      return `<div class="summary-row"><span>${escapeHtml(item?.name || 'Produto')}</span><b>${p.qty} un.</b></div>`;
+    }).join('')
+    : '<p class="summary-note">Sem vendas neste dia.</p>';
+
+  const maxOrders = Math.max(1, ...d.byHour.map((h) => h.orders));
+  const bars = d.byHour.map((h) => {
+    const height = h.orders ? Math.round(10 + (h.orders / maxOrders) * 130) : 3;
+    return `<div class="chart-col" title="${pad(h.hour)}h · ${h.orders} pedido${h.orders === 1 ? '' : 's'} · ${eur(h.revenue)}">
+      <div class="chart-bar" style="height:${height}px"></div>
+      <span class="chart-hour">${h.hour % 3 === 0 ? pad(h.hour) : ''}</span>
+    </div>`;
+  }).join('');
+
+  $('#summary-body').innerHTML = `
+    <div class="summary-metrics">
+      ${metric('Pedidos', d.orders, 'criados neste dia')}
+      ${metric('Faturação', eur(d.revenue), 'cancelados não faturam')}
+      ${metric('Cancelados', d.cancelled, 'reembolsados no balcão')}
+      ${metric('Prep. média', d.avgPrepSec == null ? '–' : fmtDuration(d.avgPrepSec), 'da fila à senha pronta')}
+      ${metric('Reservas por levantar', d.pendingReservations, `${eur(d.pendingReservationsValue)} já pagos`)}
+    </div>
+    <div class="summary-grid">
+      <section class="summary-block">
+        <h3>Produtos mais vendidos</h3>
+        <div class="summary-list">${products}</div>
+        <p class="summary-note">Unidades de pedidos não cancelados.</p>
+      </section>
+      <section class="summary-block">
+        <h3>Pedidos por hora</h3>
+        <div class="chart" role="img" aria-label="Pedidos por hora">${bars}</div>
+        <p class="summary-note">Horas de Lisboa. A barra mostra o nº de pedidos; o título mostra a faturação da hora.</p>
+      </section>
+    </div>`;
 }
 
 let confirmCallback = null;

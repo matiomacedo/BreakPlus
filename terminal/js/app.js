@@ -9,6 +9,19 @@ const orderOf = (number) => Store.get().orders.find((o) => o.number === +number)
 const writeFailed = (r) => !r || r.ok === false;
 const writeError = () => toast('Não foi possível gravar', 'O servidor não respondeu. Tenta outra vez.');
 
+/* Resumo do dia: pedido de leitura à API. A fila continua a atualizar por trás
+   (Store.subscribe → render), por isso o painel nunca bloqueia o terminal. */
+const loadSummary = guarded(() => 'summary', async () => {
+  const today = summaryToday();
+  let day = $('#summary-day').value || today;
+  if (day > today) day = today;                    // max do input não impede valor escrito à mão
+  $('#summary-day').value = day;
+  const r = await Store.summary(day);
+  if ($('#summary').hidden) return;                       // fechou enquanto a API respondia
+  if (writeFailed(r)) return summaryUnavailable();
+  renderSummary(r);
+});
+
 const ACTIONS = {
 
   /* --- Navegação --- */
@@ -99,6 +112,9 @@ const ACTIONS = {
     if (writeFailed(await Store.setPaused(paused))) return writeError();
     toast(paused ? 'Pedidos na hora em pausa' : 'Balcão aberto', paused ? 'Os alunos só podem reservar até retomares.' : 'Os pedidos na hora voltaram a entrar.');
   }),
+  /* --- Resumo do dia --- */
+  'summary': () => { showSummary(); loadSummary(); },
+  'summary-close': () => hideSummary(),
   'logout': () => Auth.logout(),
   'fullscreen': () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -118,11 +134,14 @@ document.addEventListener('click', (event) => {
     if (action) Promise.resolve(action(el.dataset, el)).catch(() => writeError());
     return;
   }
-  if (event.target.id === 'modal') closeConfirm();    // clicar no fundo
+  if (event.target.id === 'summary') hideSummary();    // clicar no fundo do painel
+  else if (event.target.id === 'modal') closeConfirm();
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeConfirm();
+  if (event.key !== 'Escape') return;
+  if ($('#modal').classList.contains('show')) closeConfirm();
+  else if (!$('#summary').hidden) hideSummary();
 });
 
 /* ---------- Barra de estado (arrastar) ---------- */
@@ -152,6 +171,13 @@ document.addEventListener('change', (event) => {
   guarded((id) => 'speed:' + id, async (id, s) => {
     if (writeFailed(await Store.setStatus(id, s))) writeError();
   })(o._id, status);
+});
+
+// Escolher outro dia no resumo recalcula na API (o painel mantém-se aberto).
+document.addEventListener('change', (event) => {
+  if (event.target.id !== 'summary-day') return;
+  if (!event.target.value) event.target.value = summaryToday();
+  loadSummary();
 });
 
 document.addEventListener('pointerdown', (event) => { if (event.target.closest('.speed-input')) ui.dragging = true; });

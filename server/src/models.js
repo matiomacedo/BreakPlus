@@ -39,12 +39,13 @@ const OrderSchema = new Schema({
   pickupAt: Number,                                         // hora de levantamento (ms), calculada no servidor (Lisboa)
   queuedAt: Number, readyAt: Number, doneAt: Number, cancelledAt: Number,   // carimbos (ms) usados no terminal
   notifiedAt: { type: Number, default: 0 },
-  cancelledBy: { type: String, enum: ['student', 'staff', null], default: null },
+  cancelledBy: { type: String, enum: ['student', 'staff', 'system', null], default: null },
   cancelledByName: { type: String, default: null },        // quem anulou (nome da funcionária ou do aluno)
   giftCode: String, giftFrom: String, giftFromName: String, giftMessage: String,  // pedido de uma oferta (0 €)
   actions: [{ _id: false, action: String, by: String, at: Number }],   // o que o bar fez ao pedido e quem
 }, { timestamps: true });
 OrderSchema.index({ createdAt: -1 });                      // "Mais pedido" lê os pedidos dos últimos dias
+OrderSchema.index({ type: 1, status: 1, pickupAt: 1 });     // limpeza de reservas não levantadas
 const Order = model('Order', OrderSchema);
 
 /* Um café pago por um aluno e levantado por outro quando quiser.
