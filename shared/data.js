@@ -33,20 +33,20 @@ const CATEGORIES = ['Todos', 'Tostas & Snacks', 'Pastelaria', 'Bebidas'];
 const PERIODS    = ['Todos', 'Destaques', 'Almoço', 'Jantar', 'Bar'];
 
 const ALLERGENS = [
-  { id: 'gluten', name: 'Cereais com glúten' },
-  { id: 'crustaceans', name: 'Crustáceos' },
-  { id: 'eggs', name: 'Ovos' },
-  { id: 'fish', name: 'Peixe' },
-  { id: 'peanuts', name: 'Amendoins' },
-  { id: 'soy', name: 'Soja' },
-  { id: 'milk', name: 'Leite' },
-  { id: 'nuts', name: 'Frutos de casca rija' },
-  { id: 'celery', name: 'Aipo' },
-  { id: 'mustard', name: 'Mostarda' },
-  { id: 'sesame', name: 'Sementes de sésamo' },
-  { id: 'sulphites', name: 'Dióxido de enxofre e sulfitos' },
-  { id: 'lupin', name: 'Tremoço' },
-  { id: 'molluscs', name: 'Moluscos' },
+  { id: 'gluten', name: 'Cereais com glúten', icon: '🌾' },
+  { id: 'crustaceans', name: 'Crustáceos', icon: '🦐' },
+  { id: 'eggs', name: 'Ovos', icon: '🥚' },
+  { id: 'fish', name: 'Peixe', icon: '🐟' },
+  { id: 'peanuts', name: 'Amendoins', icon: '🥜' },
+  { id: 'soy', name: 'Soja', icon: '🫘' },
+  { id: 'milk', name: 'Leite', icon: '🥛' },
+  { id: 'nuts', name: 'Frutos de casca rija', icon: '🌰' },
+  { id: 'celery', name: 'Aipo', icon: '🥬' },
+  { id: 'mustard', name: 'Mostarda', icon: '🟡' },
+  { id: 'sesame', name: 'Sementes de sésamo', icon: '🌱' },
+  { id: 'sulphites', name: 'Dióxido de enxofre e sulfitos', icon: '♨️' },
+  { id: 'lupin', name: 'Tremoço', icon: '🫛' },
+  { id: 'molluscs', name: 'Moluscos', icon: '🐚' },
 ];
 /* Pratos.
    - image:    caminho da foto, relativo à raiz do projeto (pasta images/).
