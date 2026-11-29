@@ -14,6 +14,8 @@ const Store = createStore({
     // A hora de levantamento (pickupAt) é calculada no servidor a partir do dia e da hora.
     placeOrder: async (p) => withOrder(await post('/api/orders', { type: p.type, items: p.items, pickupKey: p.pickupKey, pickupTime: p.pickupTime })),
     cancelOrder: async (id) => withOrder(await post(`/api/orders/${id}/cancel`, {})),
+    getProductRatings: (id) => request(`/api/products/${id}/ratings`),
+    rateProduct: (p) => post('/api/ratings', p),
     topup: (amount) => post('/api/wallet/topup', { amount }),
 
     // Oferecer um café: confirma o contacto, paga e (quando se recebe) levanta na fila.

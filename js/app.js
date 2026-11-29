@@ -119,6 +119,27 @@ const ACTIONS = {
 
   /* --- Produtos e carrinho --- */
   'show-item':   (d) => openItemSheet(findItem(d.id)),
+  'open-rating': (d) => openRatingSheet(d.id),
+  'set-rating-stars': (d) => {
+    const stars = Number(d.value);
+    state.ratingDraft.stars = stars;
+    document.querySelectorAll('#rating-stars [data-action="set-rating-stars"]').forEach((button) => {
+      const selected = Number(button.dataset.value) === stars;
+      button.classList.toggle('on', Number(button.dataset.value) <= stars);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  },
+  'submit-rating': guarded(() => `rating:${state.ratingDraft.productId}`, async () => {
+    const { productId, stars } = state.ratingDraft;
+    if (!productId || !stars) return toast('Escolhe de 1 a 5 estrelas');
+    const comment = document.getElementById('rating-comment')?.value || '';
+    const result = await Store.rateProduct({ productId, stars, comment });
+    if (!result.ok) return toast(result.reason === 'rating_forbidden'
+      ? 'Só podes avaliar pratos de pedidos entregues'
+      : 'Não foi possível guardar a avaliação');
+    closeSheet();
+    toast('Avaliação guardada');
+  }),
   'add-to-cart': (d, el) => {
     if (canAddMore(d.id) <= 0) return toast(stockOf(d.id) === 0 ? 'Este produto esgotou' : `Só há ${stockOf(d.id)} em stock`);
     state.cart[d.id] = inCart(d.id) + 1;

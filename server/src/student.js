@@ -2,7 +2,7 @@
    de um aluno/docente; /auth/me serve qualquer papel (o terminal também valida a sessão aqui). */
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { User, Product, Order, Transaction, PushSubscription, Slot, Gift } = require('./models');
+const { User, Product, Order, Transaction, PushSubscription, Slot, Gift, Rating } = require('./models');
 const { verify, sign, auth, studentAuth, takeAttempt, failAttempt, lockMinutes, publicUser, SECRET, MAX_FAILS } = require('./auth');
 const { inTx } = require('./db');
 const { fail, wrap } = require('./http');
@@ -60,6 +60,24 @@ async function slotsToday() {
   const full = await Slot.find({ key, count: { $gte: RESERVATION.slotCapacity } }).sort('time').select('time');
   return { key, full: full.map((s) => s.time) };
 }
+
+/** Média (uma casa decimal) e número de avaliações, indexados pelo id público do produto. */
+async function ratingSummaries(productIds) {
+  if (!productIds.length) return new Map();
+  const rows = await Rating.aggregate([
+    { $match: { productId: { $in: productIds } } },
+    { $group: { _id: '$productId', average: { $avg: '$stars' }, count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [row._id, {
+    average: Math.round(row.average * 10) / 10,
+    count: row.count,
+  }]));
+}
+
+const productWithRatingSummary = (product, summaries) => {
+  const summary = summaries.get(product.itemId) || { average: 0, count: 0 };
+  return { ...productOut(product), ratingAverage: summary.average, ratingCount: summary.count };
+};
 
 /** Garante que o contador da hora existe, FORA da transação: duas primeiras reservas em paralelo para a mesma
     hora não podem chocar no índice único dentro da transação (E11000 não é repetido sozinho → erro 500). */
@@ -186,13 +204,14 @@ function studentRouter() {
       Gift.find({ from: req.user._id }).sort({ createdAt: -1 }).limit(50),
       queueStats(), popularItems(), slotsToday(),
     ]);
+    const summaries = await ratingSummaries(products.map((product) => product.itemId));
     // O preço da oferta é o preço real da base de dados (pode ter sido ajustado no Atlas);
     // a app mostra este valor em vez de um texto fixo, para não prometer 0,80 € e cobrar outro.
     const giftProduct = products.find((p) => p.itemId === GIFT.itemId);
     const giftFallback = ITEMS.find((i) => i.id === GIFT.itemId)?.price ?? 0.8;
     res.json({
       stock: Object.fromEntries(products.map((p) => [p.itemId, p.stock])),
-      products: products.map(productOut),          // nomes, fotos e textos vêm da BD (Atlas)
+      products: products.map((product) => productWithRatingSummary(product, summaries)),
       giftPrice: r2(giftProduct?.price ?? giftFallback),
       paused: set.paused, ...stats, popular, slots,
       wallet: { balance: me.balance, transactions: txs },
@@ -207,11 +226,65 @@ function studentRouter() {
     res.json({ ok: true, ...(await slotsToday()) });
   }));
 
-  r.get('/menu', studentAuth, wrap(async (_req, res) =>
-    res.json((await Product.find().sort('itemId')).map(productOut))));
+  r.get('/menu', studentAuth, wrap(async (_req, res) => {
+    const products = await Product.find().sort('itemId');
+    const summaries = await ratingSummaries(products.map((product) => product.itemId));
+    res.json(products.map((product) => productWithRatingSummary(product, summaries)));
+  }));
   r.get('/orders/mine', studentAuth, wrap(async (req, res) => {
     const orders = await Order.find({ user: req.user._id }).sort({ number: -1 }).populate('user', USER_FIELDS);
     res.json(orders.map((o) => orderOut(o, req.user._id)));
+  }));
+
+  /* ---------- Avaliações ---------- */
+
+  r.get('/products/:id/ratings', studentAuth, wrap(async (req, res) => {
+    const productId = Number(req.params.id);
+    if (!Number.isInteger(productId) || productId <= 0) throw fail('product');
+    if (!await Product.exists({ itemId: productId })) throw fail('product', {}, 404);
+
+    const [ratings, summaries, myRating] = await Promise.all([
+      Rating.find({ productId, commentHidden: { $ne: true } }).sort({ createdAt: -1 }).select('stars comment createdAt').lean(),
+      ratingSummaries([productId]),
+      Rating.findOne({ productId, user: req.user._id }).select('stars comment updatedAt').lean(),
+    ]);
+    const summary = summaries.get(productId) || { average: 0, count: 0 };
+    res.json({ ok: true, productId, average: summary.average, count: summary.count, ratings, myRating });
+  }));
+
+  r.post('/ratings', studentAuth, wrap(async (req, res) => {
+    const productId = Number(req.body?.productId);
+    const stars = Number(req.body?.stars);
+    const comment = req.body?.comment === undefined ? '' : req.body.comment;
+
+    if (!Number.isInteger(productId) || productId <= 0) throw fail('product');
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw fail('rating');
+    if (typeof comment !== 'string' || comment.trim().length > 200) throw fail('comment');
+
+    const productExists = await Product.exists({ itemId: productId });
+    if (!productExists) throw fail('product', {}, 404);
+
+    const completedOrder = await Order.exists({
+      user: req.user._id,
+      status: 'done',
+      [`items.${productId}`]: { $gt: 0 },
+    });
+    if (!completedOrder) throw fail('rating_forbidden', {}, 403);
+
+    const rating = await Rating.findOneAndUpdate(
+      { user: req.user._id, productId },
+      { $set: { stars, comment: comment.trim() } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+    res.json({
+      ok: true,
+      rating: {
+        productId: rating.productId,
+        stars: rating.stars,
+        comment: rating.comment,
+        updatedAt: rating.updatedAt,
+      },
+    });
   }));
 
   /* ---------- Pedidos ---------- */

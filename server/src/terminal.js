@@ -1,7 +1,7 @@
 /* Rotas do terminal do bar (montadas em /api/terminal). Exigem sessão de uma funcionária
    (papel "staff", mesmo login em 2 passos da app). Cada ação fica registada com o nome dela. */
 const express = require('express');
-const { Product, Order } = require('./models');
+const { Product, Order, Rating } = require('./models');
 const { fail, wrap } = require('./http');
 const { productOut } = require('./catalogue');
 const { barSettings, queueStats, findOrder, pushAction, ticketOf, cancelOrder, USER_FIELDS, currentCustomer } = require('./orders');
@@ -47,6 +47,40 @@ function terminalRouter() {
     });
   }));
 
+  r.get('/ratings', wrap(async (_req, res) => {
+    const [ratings, products] = await Promise.all([
+      Rating.find().sort({ createdAt: -1 }).limit(300).populate('user', 'name').lean(),
+      Product.find().select('itemId name').lean(),
+    ]);
+    const productNames = new Map(products.map((product) => [product.itemId, product.name]));
+    res.json({
+      ok: true,
+      ratings: ratings.map((rating) => ({
+        id: String(rating._id),
+        productId: rating.productId,
+        productName: productNames.get(rating.productId) || 'Produto',
+        studentName: rating.user?.name || 'Aluno',
+        stars: rating.stars,
+        comment: rating.comment || '',
+        commentHidden: !!rating.commentHidden,
+        commentHiddenAt: rating.commentHiddenAt || null,
+        commentHiddenBy: rating.commentHiddenBy || '',
+        createdAt: rating.createdAt,
+      })),
+    });
+  }));
+
+  r.post('/ratings/:id/visibility', wrap(async (req, res) => {
+    const { hidden } = req.body;
+    if (!/^[\da-f]{24}$/i.test(req.params.id)) throw fail('not_found', {}, 404);
+    if (typeof hidden !== 'boolean') throw fail('visibility');
+
+    const update = hidden
+      ? { $set: { commentHidden: true, commentHiddenAt: new Date(), commentHiddenBy: req.user.name } }
+      : { $set: { commentHidden: false }, $unset: { commentHiddenAt: 1, commentHiddenBy: 1 } };
+    const rating = await Rating.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    if (!rating) throw fail('not_found', {}, 404);
+    res.json({ ok: true, ratingId: String(rating._id), commentHidden: rating.commentHidden });
   // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
   r.get('/summary', wrap(async (req, res) => {
     const day = req.query.day === undefined ? undefined : req.query.day;

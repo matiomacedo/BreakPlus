@@ -66,6 +66,9 @@ const state = {
   // Carrinho: { [idDoPrato]: quantidade }
   cart: {},
 
+  // Rascunho da avaliação aberta no histórico
+  ratingDraft: { productId: null, stars: 0 },
+
   // Como vai ser o pedido: na hora ('now') ou reserva ('reserve') + dia/hora escolhidos
   checkout: { mode: 'now', day: null, time: null },
 

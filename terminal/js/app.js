@@ -25,8 +25,23 @@ const loadSummary = guarded(() => 'summary', async () => {
 const ACTIONS = {
 
   /* --- Navegação --- */
-  'tab': (d) => showTab(d.tab),
+  'tab': async (d) => {
+    showTab(d.tab);
+    if (d.tab === 'ratings') {
+      const result = await Store.loadRatings();
+      if (writeFailed(result)) return writeError();
+      renderRatings();
+    }
+  },
   'goto-orders': () => showTab('orders'),
+
+  'rating-visibility': guarded((d) => 'rating-visibility:' + d.id, async (d) => {
+    const hidden = d.hidden !== 'true';
+    const result = await Store.setCommentVisibility(d.id, hidden);
+    if (writeFailed(result)) return writeError();
+    renderRatings();
+    toast(hidden ? 'Comentário ocultado' : 'Comentário visível');
+  }),
 
   /* --- Fila de pedidos --- */
 
