@@ -32,6 +32,22 @@ const RESERVATION = {
 const CATEGORIES = ['Todos', 'Tostas & Snacks', 'Pastelaria', 'Bebidas'];
 const PERIODS    = ['Todos', 'Destaques', 'Almoço', 'Jantar', 'Bar'];
 
+const ALLERGENS = [
+  { id: 'gluten', name: 'Cereais com glúten' },
+  { id: 'crustaceans', name: 'Crustáceos' },
+  { id: 'eggs', name: 'Ovos' },
+  { id: 'fish', name: 'Peixe' },
+  { id: 'peanuts', name: 'Amendoins' },
+  { id: 'soy', name: 'Soja' },
+  { id: 'milk', name: 'Leite' },
+  { id: 'nuts', name: 'Frutos de casca rija' },
+  { id: 'celery', name: 'Aipo' },
+  { id: 'mustard', name: 'Mostarda' },
+  { id: 'sesame', name: 'Sementes de sésamo' },
+  { id: 'sulphites', name: 'Dióxido de enxofre e sulfitos' },
+  { id: 'lupin', name: 'Tremoço' },
+  { id: 'molluscs', name: 'Moluscos' },
+];
 /* Pratos.
    - image:    caminho da foto, relativo à raiz do projeto (pasta images/).
                Se o ficheiro não existir, aparece um ícone neutro no lugar.
