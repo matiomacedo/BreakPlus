@@ -6,7 +6,7 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-const TABS = ['orders', 'reservations', 'stock'];
+const TABS = ['orders', 'reservations', 'stock', 'ratings'];
 const STEPS = ['received', 'preparing', 'ready'];               // ordem na fila
 const STEP_LABEL = { received: 'Recebido', preparing: 'A preparar', ready: 'Pronto p/ entrega' };
 const LOW_STOCK = 5;                                             // "pouco stock" até esta quantidade
@@ -408,6 +408,41 @@ function renderStock() {
     <span><i class="dot st-out"></i>${out} esgotado${out === 1 ? '' : 's'}</span>`;
 }
 
+function ratingCardHTML(rating) {
+  const stars = '★'.repeat(rating.stars) + '☆'.repeat(5 - rating.stars);
+  const date = new Date(rating.createdAt).toLocaleDateString('pt-PT');
+  const comment = rating.comment
+    ? '<p class="rating-comment">' + escapeHtml(rating.comment) + '</p>' +
+      (rating.commentHidden
+        ? '<small class="moderation-note">Comentário ocultado por ' +
+          escapeHtml(rating.commentHiddenBy || 'uma funcionária') + '</small>'
+        : '')
+    : '<p class="rating-no-comment">Sem comentário</p>';
+  const button = rating.comment
+    ? '<button class="btn ' + (rating.commentHidden ? 'soft' : 'soft-danger') +
+      '" data-act="rating-visibility" data-id="' + escapeHtml(rating.id) +
+      '" data-hidden="' + rating.commentHidden + '">' +
+      (rating.commentHidden ? 'Mostrar comentário' : 'Ocultar comentário') + '</button>'
+    : '';
+  return '<article class="rating-card ' + (rating.commentHidden ? 'comment-hidden' : '') + '">' +
+    '<div class="rating-card-head"><div><b>' + escapeHtml(rating.productName) + '</b><small>' +
+    escapeHtml(rating.studentName) + ' · ' + escapeHtml(date) + '</small></div>' +
+    '<span class="rating-stars" aria-label="' + rating.stars + ' em 5">' + stars + '</span></div>' +
+    comment + button + '</article>';
+}
+
+function renderRatings() {
+  const list = $('#ratings-list');
+  if (!Store.ratingsLoaded()) {
+    list.innerHTML = emptyHTML('A carregar avaliações', 'As avaliações aparecem aqui quando o servidor responder.');
+    return;
+  }
+  const ratings = Store.getRatings();
+  list.innerHTML = ratings.length
+    ? ratings.map(ratingCardHTML).join('')
+    : emptyHTML('Ainda sem avaliações', 'As avaliações dos alunos vão aparecer aqui.');
+}
+
 /* ==========================================================================
    Navegação, aviso e confirmação
    ========================================================================== */
@@ -478,6 +513,7 @@ function render() {
   renderOrders();
   renderReservations();
   renderStock();
+  if (ui.tab === 'ratings' && Store.ratingsLoaded()) renderRatings();
 
   const orders = Store.get().orders;
   orders.forEach((o) => { ui.known.add(o.number); ui.lastStatus[o.number] = o.status; });

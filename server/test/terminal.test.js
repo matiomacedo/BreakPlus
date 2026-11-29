@@ -2,7 +2,7 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, stopServer, resetData, call, login, terminal, staff } = require('./helpers');
-const { Product } = require('../src/models');
+const { Product, Rating, User } = require('../src/models');
 
 before(startServer);
 after(stopServer);
@@ -20,6 +20,8 @@ const TERMINAL_ROUTES = [
   ['/orders/101/cancel', {}],
   ['/stock/1', { delta: 5 }],
   ['/paused', { paused: true }],
+  ['/ratings', undefined],
+  ['/ratings/000000000000000000000000/visibility', { hidden: true }],
 ];
 
 test('sem sessão → 401 em todas as rotas do terminal', async () => {
@@ -76,6 +78,30 @@ test('o terminal mostra os produtos que vêm da BD, incluindo a foto do café', 
   );
   assert.deepEqual([coffee.name, coffee.price, coffee.photo], ['Café', 0.7, 'images/cafe.png']);
   assert.equal(coffee._id, undefined);
+});
+
+test('terminal lista avaliações e pode ocultar e voltar a mostrar um comentário', async () => {
+  const student = await User.findOne({ email: 'aluno@demo.pt' });
+  const rating = await Rating.create({
+    user: student._id, productId: 1, stars: 4, comment: 'Gostei bastante',
+  });
+
+  const initial = await terminal('/ratings');
+  assert.deepEqual(
+    [initial.status, initial.body.ratings[0].productName, initial.body.ratings[0].studentName],
+    [200, 'Tosta', 'Gonçalo Silva'],
+  );
+
+  const hidden = await terminal('/ratings/' + rating._id + '/visibility', { body: { hidden: true } });
+  assert.deepEqual([hidden.status, hidden.body.commentHidden], [200, true]);
+  const studentToken = await login();
+  const publicRatings = await call('/api/products/1/ratings', { token: studentToken });
+  assert.deepEqual([publicRatings.body.average, publicRatings.body.count, publicRatings.body.ratings.length], [4, 1, 0]);
+
+  const shown = await terminal('/ratings/' + rating._id + '/visibility', { body: { hidden: false } });
+  assert.deepEqual([shown.status, shown.body.commentHidden], [200, false]);
+  const visibleRatings = await call('/api/products/1/ratings', { token: studentToken });
+  assert.deepEqual([visibleRatings.body.average, visibleRatings.body.count, visibleRatings.body.ratings.length], [4, 1, 1]);
 });
 
 test('a funcionária entra com o mesmo login em 2 passos e o papel "staff"', async () => {

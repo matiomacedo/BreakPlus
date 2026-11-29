@@ -181,7 +181,7 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 
 .tabs { position: relative; display: flex; padding: 5px; background: var(--track); border-radius: 20px; margin-left: auto; }
 .tab-thumb {
-  position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3);
+  position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4);
   border-radius: 15px; background: var(--brand);
   box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--brand) 70%, transparent);
   transform: translateX(calc(var(--idx, 0) * 100%));
@@ -336,6 +336,16 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 }
 .stock[data-state="out"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .stock[data-state="low"] { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.rating-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 18px; }
+.rating-card { display: grid; gap: 12px; padding: 18px; background: var(--card); border: 1px solid var(--bd); border-radius: 24px; box-shadow: var(--shadow-sm); }
+.rating-card.comment-hidden { border-color: color-mix(in srgb, var(--danger) 35%, var(--bd)); }
+.rating-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.rating-card-head > div { display: grid; gap: 3px; }
+.rating-card-head small, .moderation-note, .rating-no-comment { color: var(--mut); font-size: 13px; }
+.rating-stars { color: #d99400; font-size: 20px; letter-spacing: 1px; white-space: nowrap; }
+.rating-comment { margin: 0; color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
+.moderation-note { color: var(--danger); }
+.rating-card .btn { justify-self: start; }
 /* Foto à esquerda; nome e estado empilhados à direita (nomes compridos não esmagam a etiqueta) */
 .stock-head { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
 .stock-head .thumb { grid-row: 1 / span 2; align-self: start; }

@@ -221,7 +221,7 @@ function studentRouter() {
     if (!await Product.exists({ itemId: productId })) throw fail('product', {}, 404);
 
     const [ratings, summaries, myRating] = await Promise.all([
-      Rating.find({ productId }).sort({ createdAt: -1 }).select('stars comment createdAt').lean(),
+      Rating.find({ productId, commentHidden: { $ne: true } }).sort({ createdAt: -1 }).select('stars comment createdAt').lean(),
       ratingSummaries([productId]),
       Rating.findOne({ productId, user: req.user._id }).select('stars comment updatedAt').lean(),
     ]);

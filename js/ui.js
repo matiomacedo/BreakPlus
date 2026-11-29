@@ -198,6 +198,20 @@ function ratingSummaryHTML(item) {
     : '<p class="rating-summary muted">Ainda sem avaliações</p>';
 }
 
+function ratingCommentsHTML(ratings) {
+  const comments = (Array.isArray(ratings) ? ratings : [])
+    .filter((rating) => typeof rating.comment === 'string' && rating.comment.trim());
+  if (!comments.length) return '<p class="rating-comments-empty">Ainda não há comentários.</p>';
+
+  return '<div class="rating-comments-list">' + comments.map((rating) => {
+    const date = new Date(rating.createdAt).toLocaleDateString('pt-PT');
+    return '<article class="rating-comment-card">' +
+      '<div><span class="rating-comment-stars" aria-label="' + rating.stars + ' em 5">' +
+      '★'.repeat(rating.stars) + '</span><small>' + escapeHtml(date) + '</small></div>' +
+      '<p>' + escapeHtml(rating.comment) + '</p></article>';
+  }).join('') + '</div>';
+}
+
 function productCardHTML(item, index, animate) {
   const stock = stockOf(item.id);
   return `
@@ -746,13 +760,33 @@ function refreshCartSheet() {
 /* ---------- Detalhes, senha, confirmação e cancelamento ---------- */
 
 function openItemSheet(item) {
+  if (!item) return;
   openSheet(`
     <h2>${escapeHtml(item.name)}</h2>
     <p class="desc">${escapeHtml(item.description)}</p>
     ${ratingSummaryHTML(item)}
+    <section class="product-ratings">
+      <div class="cl">Opiniões dos alunos</div>
+      <div id="product-ratings" data-product-id="${escapeHtml(item.id)}">
+        <p class="rating-comments-empty">A carregar comentários…</p>
+      </div>
+    </section>
     ${allergenInfoHTML(item)}
     ${badgesHTML(item.badges)}
     ${closeButtonHTML()}`);
+
+  Store.getProductRatings(item.id).then((result) => {
+    const target = document.getElementById('product-ratings');
+    if (!target || target.dataset.productId !== String(item.id)) return;
+    target.innerHTML = result.ok
+      ? ratingCommentsHTML(result.ratings)
+      : '<p class="rating-comments-empty">Não foi possível carregar os comentários.</p>';
+  }).catch(() => {
+    const target = document.getElementById('product-ratings');
+    if (target && target.dataset.productId === String(item.id)) {
+      target.innerHTML = '<p class="rating-comments-empty">Não foi possível carregar os comentários.</p>';
+    }
+  });
 }
 
 async function openRatingSheet(productId) {

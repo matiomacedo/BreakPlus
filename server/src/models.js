@@ -101,6 +101,9 @@ const RatingSchema = new Schema({
   productId: { type: Number, required: true },
   stars: { type: Number, required: true, min: 1, max: 5 },
   comment: { type: String, trim: true, maxlength: 200, default: '' },
+  commentHidden: { type: Boolean, default: false },
+  commentHiddenAt: Date,
+  commentHiddenBy: { type: String, default: '' },
 }, { timestamps: true });
 
 RatingSchema.index({ user: 1, productId: 1 }, { unique: true });
