@@ -37,10 +37,14 @@ async function requestJson(path, { body, headers = {} } = {}) {
 function normalizeProduct(p) {
   const price = Number(p.price);
   const photo = String(p.photo || p.image || '').trim();
+  const itemId = p.itemId ?? p.id;
+  const localItem = ITEMS.find((item) => item.id === itemId);
+  const localAllergens = Array.isArray(localItem?.allergens) ? localItem.allergens : [];
+  const productAllergens = Array.isArray(p.allergens) ? p.allergens : [];
   return {
     ...p,
-    id: p.itemId ?? p.id,
-    itemId: p.itemId ?? p.id,
+    id: itemId,
+    itemId,
     name: p.name || 'Produto',
     price: Number.isFinite(price) ? price : 0,
     category: p.category || '',
@@ -54,7 +58,9 @@ function normalizeProduct(p) {
     tag: p.tag || '',
     tagStyle: p.tagStyle || '',
     badges: Array.isArray(p.badges) ? p.badges : [],
-    allergens: Array.isArray(p.allergens) ? p.allergens : [],
+    /* Atualiza também caches/API antigos que devolvem [] apesar do catálogo local
+       já ter valores. Uma lista local vazia continua a significar sem alergénios. */
+    allergens: productAllergens.length ? productAllergens : localAllergens,
     dietary: Array.isArray(p.dietary) ? p.dietary : [],
   };
 }

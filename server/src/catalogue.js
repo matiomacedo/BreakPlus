@@ -62,7 +62,12 @@ async function ensureCatalogue() {
     }
     const set = {};
     for (const [key, value] of Object.entries(fields)) {
-      if (value !== undefined && isMissing(current[key]) && value !== current[key]) set[key] = value;
+      const missing = isMissing(current[key]);
+      /* Registos antigos podem ter allergens: [] gravado pelo default do schema.
+         Se o catálogo local já tem dados, preenche essa lista vazia também. */
+      const emptyAllergens = key === 'allergens' && Array.isArray(value) && value.length > 0 &&
+        Array.isArray(current[key]) && current[key].length === 0;
+      if (value !== undefined && (missing || emptyAllergens) && value !== current[key]) set[key] = value;
     }
     if (Object.keys(set).length) writes.push({ updateOne: { filter: { itemId: item.id }, update: { $set: set } } });
   }
