@@ -77,6 +77,9 @@ const state = {
   // Rascunho da oferta de café (email → contacto confirmado → mensagem)
   gift: { email: '', message: '', contact: null },
 
+  // Listas de ofertas na aba Mais: começam curtas (3 cartões) e abrem a pedido
+  giftsExpanded: { received: false, sent: false },
+
   // Preferências (ecrã "Mais"), persistidas em localStorage
   prefs: loadPrefs(),
 };

@@ -427,32 +427,47 @@ function switchRowHTML(key, label, hint) {
     </div>`;
 }
 
+/** Quantas ofertas aparecem antes de "Ver todas" (uma lista longa não empurra o resto do ecrã). */
+const GIFT_PREVIEW = 3;
+
+/** Lista de ofertas com 3 cartões + botão "Ver todas"; `list` é a chave do estado. */
+function giftSectionHTML(title, items, list, cardHTML) {
+  if (!items.length) return '';
+  const expanded = !!state.giftsExpanded[list];
+  const shown = expanded ? items : items.slice(0, GIFT_PREVIEW);
+  const more = items.length > GIFT_PREVIEW;
+
+  return `
+    <div class="cl sec">${title}</div>
+    <div class="stack">${shown.map(cardHTML).join('')}
+      ${more ? `<button class="ghost cta-full" data-action="toggle-gifts" data-list="${list}">
+        ${expanded ? 'Ver menos' : `Ver todas (${items.length})`}
+      </button>` : ''}
+    </div>`;
+}
+
 /** Cartões da aba Mais: ofertas por levantar (com ação) e ofertas já enviadas. */
 function giftCardsHTML() {
-  const received = receivedGifts();
-  const receivedHTML = received.length ? `
-    <div class="cl sec">Cafés que te ofereceram</div>
-    <div class="stack">${received.map((g) => `
-      <div class="card gift-card">
-        <div class="row">
-          <div>
-            <div class="cl">Recebido · ${escapeHtml(g.when)}</div>
-            <h3>Café oferecido por ${escapeHtml(g.fromName || 'um colega')}</h3>
-            ${g.message ? `<p class="gift-note">“${escapeHtml(g.message)}”</p>` : ''}
-          </div>
-          <span class="b v">Por levantar</span>
+  const receivedHTML = giftSectionHTML('Cafés que te ofereceram', receivedGifts(), 'received', (g) => `
+    <div class="card gift-card">
+      <div class="row">
+        <div>
+          <div class="cl">Recebido · ${escapeHtml(g.when)}</div>
+          <h3>Café oferecido por ${escapeHtml(g.fromName || 'um colega')}</h3>
+          ${g.message ? `<p class="gift-note">“${escapeHtml(g.message)}”</p>` : ''}
         </div>
-        <button class="cta cta-full cta-spaced" data-action="claim-gift" data-code="${escapeHtml(g.code)}">Levantar café agora</button>
-      </div>`).join('')}</div>` : '';
+        <span class="b v">Por levantar</span>
+      </div>
+      <button class="cta cta-full cta-spaced" data-action="claim-gift" data-code="${escapeHtml(g.code)}">Levantar café agora</button>
+    </div>`);
 
-  const sent = sentGifts();
-  const sentHTML = sent.length ? `
-    <div class="cl sec">Cafés que ofereceste</div>
-    <div class="card">${sent.map((g) => `
+  const sentHTML = giftSectionHTML('Cafés que ofereceste', sentGifts(), 'sent', (g) => `
+    <div class="card gift-card">
       <div class="mrow">
         <div><b>Para ${escapeHtml(g.toName || g.toEmail)}</b><small>${escapeHtml(g.when)}${g.message ? ` · “${escapeHtml(g.message)}”` : ''}</small></div>
         <span class="b ${g.status === 'pending' ? '' : 'v'}">${giftStatusText(g)}</span>
-      </div>`).join('')}</div>` : '';
+      </div>
+    </div>`);
 
   return receivedHTML + sentHTML;
 }
@@ -535,12 +550,6 @@ function renderMore() {
     <div class="cl sec">Notificações</div>
     <div class="card">
       ${switchRowHTML('notifications', 'Aviso de pedido pronto', Notifications.statusHint())}
-      <button class="mrow" data-action="test-notification">
-        <div><b>Testar notificação</b><small>Envia um aviso de exemplo para este dispositivo</small></div>
-      </button>
-      <button class="mrow" data-action="test-push">
-        <div><b>Testar com a app fechada</b><small>Pede ao servidor um aviso Web Push (fecha a app depois)</small></div>
-      </button>
     </div>
 
     ${PWA.canInstall() ? '<div class="cl sec">Aplicação</div>' : ''}
