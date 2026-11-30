@@ -91,7 +91,7 @@ function terminalRouter() {
     res.json({ ok: true, product: productOut(product) });
   }));
 
-  r.patch('/products/:id/active', wrap(async (req, res) => {
+  r.put('/products/:id/active', wrap(async (req, res) => {
     const itemId = toInt(req.params.id);
     if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
     if (typeof req.body.active !== 'boolean') throw fail('product_active');

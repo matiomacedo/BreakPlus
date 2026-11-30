@@ -94,6 +94,9 @@
       <button class="tab" role="tab" data-act="tab" data-tab="ratings" aria-selected="false">
         <svg class="ic"><use href="#i-star"/></svg><span class="tab-label">Avaliações</span>
       </button>
+      <button class="tab" role="tab" data-act="tab" data-tab="products" aria-selected="false">
+        <svg class="ic"><use href="#i-package"/></svg><span class="tab-label">Produtos</span>
+      </button>
     </nav>
 
     <div class="actions">
@@ -183,6 +186,35 @@
         </div>
       </div>
       <div class="rating-grid" id="ratings-list"></div>
+    </section>
+
+    <!-- ===== Produtos ===== -->
+    <section class="view" id="view-products" hidden>
+      <div class="panel head">
+        <svg class="ic xl accent"><use href="#i-package"/></svg>
+        <div class="head-text">
+          <h1>Produtos</h1>
+          <p>Cria e edita os pratos do menu. Desativa os que já não são vendidos; os pedidos antigos ficam guardados.</p>
+        </div>
+        <button class="btn primary" data-act="product-new"><svg class="ic"><use href="#i-plus"/></svg>Novo produto</button>
+      </div>
+      <section class="panel product-form-panel" id="product-form-panel" hidden>
+        <div class="product-form-title"><h2 id="product-form-title">Novo produto</h2><button class="btn ghost" data-act="product-close">Fechar</button></div>
+        <form id="product-form" class="product-form">
+          <label>Nome<input id="product-name" required maxlength="100" autocomplete="off"></label>
+          <label>Preço (€)<input id="product-price" required type="number" min="0.01" step="0.01"></label>
+          <label>Categoria<select id="product-category"><option value="">Sem categoria</option></select></label>
+          <label>Foto<select id="product-photo"><option value="">Sem foto</option></select></label>
+          <label class="product-form-wide">Descrição<textarea id="product-description" maxlength="1000" rows="3"></textarea></label>
+          <fieldset class="product-form-wide"><legend>Períodos</legend><div class="product-checks" id="product-periods"></div></fieldset>
+          <fieldset class="product-form-wide"><legend>Alergénios</legend><div class="product-checks allergens" id="product-allergens"></div></fieldset>
+          <div class="product-form-actions product-form-wide">
+            <button type="button" class="btn ghost" data-act="product-close">Cancelar</button>
+            <button type="submit" class="btn primary" id="product-save">Guardar produto</button>
+          </div>
+        </form>
+      </section>
+      <div class="product-admin-grid" id="products-list"></div>
     </section>
 
     <footer class="foot">

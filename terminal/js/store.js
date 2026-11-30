@@ -13,7 +13,7 @@ const Store = createStore({
   statePath: '/state',
   socketAuth: () => ({ token: Auth.token() }),
   onConnection: (ok, reason) => showConnection(ok, reason),      // em terminal/js/ui.js
-  actions: ({ request, post }) => ({
+  actions: ({ request, post, put }) => ({
     summary: (day) => request(`/summary?day=${encodeURIComponent(day)}`),
     setStatus: (id, status) => post(`/orders/${id}/status`, { status }),
     notify: (id) => post(`/orders/${id}/notify`, {}),
@@ -21,6 +21,9 @@ const Store = createStore({
     adjustStock: (id, delta) => post(`/stock/${id}`, { delta }),
     setStock: (id, qty) => post(`/stock/${id}`, { set: qty }),
     setPaused: (paused) => post('/paused', { paused }),
+    createProduct: (product) => post('/products', product),
+    updateProduct: (id, product) => put(`/products/${id}`, product),
+    setProductActive: (id, active) => put(`/products/${id}/active`, { active }),
     getRatings: () => ratingCache,
     loadRatings: async () => {
       const result = await request('/ratings');

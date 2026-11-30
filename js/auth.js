@@ -40,8 +40,8 @@ const Auth = (() => {
   };
 
   /** fetch ao servidor com o token. Sessão expirada → volta ao login. */
-  async function api(path, body) {
-    const { status, data } = await requestJson(path, { body, headers: token() ? { Authorization: 'Bearer ' + token() } : {} });
+  async function api(path, body, method) {
+    const { status, data } = await requestJson(path, { body, method, headers: token() ? { Authorization: 'Bearer ' + token() } : {} });
     if (status === 401 && data.reason === 'unauthenticated' && token()) logout();
     return data;
   }

@@ -32,6 +32,7 @@ const ACTIONS = {
       if (writeFailed(result)) return writeError();
       renderRatings();
     }
+    if (d.tab === 'products') renderProducts();
   },
   'goto-orders': () => showTab('orders'),
 
@@ -41,6 +42,16 @@ const ACTIONS = {
     if (writeFailed(result)) return writeError();
     renderRatings();
     toast(hidden ? 'Comentário ocultado' : 'Comentário visível');
+  }),
+
+  'product-new': () => openProductForm(),
+  'product-edit': (d) => openProductForm(d.id),
+  'product-close': () => closeProductForm(),
+  'product-active': guarded((d) => 'product-active:' + d.id, async (d) => {
+    const active = d.active === 'true';
+    if (writeFailed(await Store.setProductActive(+d.id, active))) return writeError();
+    renderProducts();
+    toast(active ? 'Produto ativado' : 'Produto desativado');
   }),
 
   /* --- Fila de pedidos --- */
@@ -151,6 +162,31 @@ document.addEventListener('click', (event) => {
   }
   if (event.target.id === 'summary') hideSummary();    // clicar no fundo do painel
   else if (event.target.id === 'modal') closeConfirm();
+});
+
+document.addEventListener('submit', (event) => {
+  if (event.target.id !== 'product-form') return;
+  event.preventDefault();
+  const saveProduct = guarded((form) => 'product-save:' + form.dataset.productId, async (form) => {
+    const productId = form.dataset.productId;
+    const payload = {
+      name: $('#product-name').value,
+      price: $('#product-price').value,
+      category: $('#product-category').value,
+      photo: $('#product-photo').value,
+      description: $('#product-description').value,
+      periods: $$('#product-periods input:checked').map((input) => input.value),
+      allergens: $$('#product-allergens input:checked').map((input) => input.value),
+    };
+    const result = productId
+      ? await Store.updateProduct(+productId, payload)
+      : await Store.createProduct(payload);
+    if (writeFailed(result)) return writeError();
+    closeProductForm();
+    renderProducts();
+    toast(productId ? 'Produto atualizado' : 'Produto criado', `${payload.name} já está no menu dos alunos.`);
+  });
+  saveProduct(event.target).catch(writeError);
 });
 
 document.addEventListener('keydown', (event) => {

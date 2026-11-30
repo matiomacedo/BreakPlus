@@ -6,7 +6,7 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-const TABS = ['orders', 'reservations', 'stock', 'ratings'];
+const TABS = ['orders', 'reservations', 'stock', 'ratings', 'products'];
 const STEPS = ['received', 'preparing', 'ready'];               // ordem na fila
 const STEP_LABEL = { received: 'Recebido', preparing: 'A preparar', ready: 'Pronto p/ entrega' };
 const LOW_STOCK = 5;                                             // "pouco stock" até esta quantidade
@@ -454,6 +454,51 @@ function renderRatings() {
     : emptyHTML('Ainda sem avaliações', 'As avaliações dos alunos vão aparecer aqui.');
 }
 
+function renderProducts() {
+  const list = $('#products-list');
+  if (!list) return;
+  const products = Store.get().products || [];
+  list.innerHTML = products.length ? products.map((product) => {
+    const image = product.photo ? `<img src="${escapeHtml(imageUrl(product))}" alt="" loading="lazy">` : '<span>Sem foto</span>';
+    return `<article class="product-admin-card ${product.active === false ? 'inactive' : ''}">
+      <div class="product-admin-image">${image}</div>
+      <div class="product-admin-info"><div class="product-admin-name"><b>${escapeHtml(product.name)}</b><span>${product.active === false ? 'Desativado' : 'Ativo'}</span></div>
+        <p>${escapeHtml(product.category || 'Sem categoria')} · ${eur(product.price)}</p>
+        <small>${escapeHtml(product.description || 'Sem descrição')}</small></div>
+      <div class="product-admin-actions"><button class="btn soft" data-act="product-edit" data-id="${product.itemId}">Editar</button>
+        <button class="btn ${product.active === false ? 'soft' : 'soft-danger'}" data-act="product-active" data-id="${product.itemId}" data-active="${product.active === false}">${product.active === false ? 'Ativar' : 'Desativar'}</button></div>
+    </article>`;
+  }).join('') : emptyHTML('Ainda sem produtos', 'Cria o primeiro produto para o menu dos alunos.');
+}
+
+function openProductForm(productId = null) {
+  const product = productId === null ? null : Store.get().products.find((item) => item.itemId === +productId);
+  if (productId !== null && !product) return;
+  $('#product-form-title').textContent = product ? 'Editar produto' : 'Novo produto';
+  $('#product-form').dataset.productId = product ? product.itemId : '';
+  $('#product-name').value = product?.name || '';
+  $('#product-price').value = product ? Number(product.price).toFixed(2) : '';
+  $('#product-description').value = product?.description || '';
+
+  const categories = [...new Set([...CATEGORIES.filter((item) => item !== 'Todos'), ...Store.get().products.map((item) => item.category).filter(Boolean)])];
+  $('#product-category').innerHTML = '<option value="">Sem categoria</option>' + categories.map((category) =>
+    `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('');
+  $('#product-category').value = product?.category || '';
+
+  const photos = [...new Map(Store.get().products.filter((item) => item.photo).map((item) => [item.photo, item])).values()];
+  $('#product-photo').innerHTML = '<option value="">Sem foto</option>' + photos.map((item) =>
+    `<option value="${escapeHtml(item.photo)}">${escapeHtml(item.name)}</option>`).join('');
+  $('#product-photo').value = product?.photo || '';
+
+  const periods = PERIODS.filter((period) => !['Todos', 'Destaques'].includes(period));
+  $('#product-periods').innerHTML = periods.map((period) => `<label><input type="checkbox" value="${escapeHtml(period)}" ${product?.periods?.includes(period) ? 'checked' : ''}>${escapeHtml(period)}</label>`).join('');
+  $('#product-allergens').innerHTML = ALLERGENS.map((allergen) => `<label><input type="checkbox" value="${escapeHtml(allergen.id)}" ${product?.allergens?.includes(allergen.id) ? 'checked' : ''}>${escapeHtml(allergen.icon)} ${escapeHtml(allergen.name)}</label>`).join('');
+  $('#product-form-panel').hidden = false;
+  $('#product-name').focus();
+}
+
+function closeProductForm() { $('#product-form-panel').hidden = true; }
+
 /* ==========================================================================
    Navegação, aviso e confirmação
    ========================================================================== */
@@ -607,6 +652,7 @@ function render() {
   renderReservations();
   renderStock();
   if (ui.tab === 'ratings' && Store.ratingsLoaded()) renderRatings();
+  if (ui.tab === 'products') renderProducts();
 
   const orders = Store.get().orders;
   orders.forEach((o) => { ui.known.add(o.number); ui.lastStatus[o.number] = o.status; });
