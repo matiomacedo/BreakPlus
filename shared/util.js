@@ -33,6 +33,7 @@ function setMenuFromApi(products) {
     return {
       ...defaults,
       id: product.itemId,
+      active: product.active !== false,
       name: product.name ?? defaults.name ?? 'Produto indisponível',
       price: Number(product.price) || 0,
       stock: Number(product.stock) || 0,

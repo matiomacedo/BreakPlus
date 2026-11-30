@@ -12,6 +12,43 @@ const { daySummary } = require('./summary');
 const { sweepReservations } = require('./reservations');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
+const PRODUCT_ALLERGENS = new Set([
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'nuts',
+  'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+]);
+
+function productValues(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail('product');
+  if (typeof body.name !== 'string' || !body.name.trim()) throw fail('product_name');
+  const price = Number(body.price);
+  if (!Number.isFinite(price) || price <= 0) throw fail('product_price');
+  const roundedPrice = Math.round(price * 100) / 100;
+  if (roundedPrice <= 0) throw fail('product_price');
+
+  const text = (key, max) => {
+    const value = body[key] === undefined ? '' : body[key];
+    if (typeof value !== 'string' || value.length > max) throw fail(`product_${key}`);
+    return value.trim();
+  };
+  const list = (key, allowed = null) => {
+    const value = body[key] === undefined ? [] : body[key];
+    if (!Array.isArray(value) || value.length > 20 || value.some((entry) =>
+      typeof entry !== 'string' || !entry.trim() || entry.length > 40 || (allowed && !allowed.has(entry)))) {
+      throw fail(`product_${key}`);
+    }
+    return [...new Set(value.map((entry) => entry.trim()))];
+  };
+  const photo = text('photo', 2048);
+  return {
+    name: body.name.trim().slice(0, 100),
+    description: text('description', 1000),
+    price: roundedPrice,
+    category: text('category', 80),
+    periods: list('periods'),
+    allergens: list('allergens', PRODUCT_ALLERGENS),
+    photo,
+  };
+}
 
 /** Pedido para o terminal: sem o id do utilizador; nome/função vêm da conta atual (com fallback histórico). */
 const terminalOrder = (o) => {
@@ -26,6 +63,45 @@ function terminalRouter() {
   const r = express.Router();
 
   r.use(staffAuth);
+
+  // Produtos desativados ficam guardados para preservar os pedidos antigos.
+  r.post('/products', wrap(async (req, res) => {
+    const values = productValues(req.body);
+    const last = await Product.findOne().sort({ itemId: -1 }).select('itemId').lean();
+    const itemId = (last?.itemId || 0) + 1;
+    let product;
+    try {
+      product = await Product.create({ itemId, active: true, stock: 20, ...values });
+    } catch (error) {
+      if (error.code === 11000) throw fail('product_conflict', {}, 409);
+      throw error;
+    }
+    realtime.barChanged('products');
+    res.status(201).json({ ok: true, product: productOut(product) });
+  }));
+
+  r.put('/products/:id', wrap(async (req, res) => {
+    const itemId = toInt(req.params.id);
+    if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
+    const product = await Product.findOneAndUpdate(
+      { itemId }, { $set: productValues(req.body) }, { new: true, runValidators: true },
+    );
+    if (!product) throw fail('not_found', {}, 404);
+    realtime.barChanged('products');
+    res.json({ ok: true, product: productOut(product) });
+  }));
+
+  r.patch('/products/:id/active', wrap(async (req, res) => {
+    const itemId = toInt(req.params.id);
+    if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
+    if (typeof req.body.active !== 'boolean') throw fail('product_active');
+    const product = await Product.findOneAndUpdate(
+      { itemId }, { $set: { active: req.body.active } }, { new: true, runValidators: true },
+    );
+    if (!product) throw fail('not_found', {}, 404);
+    realtime.barChanged('products');
+    res.json({ ok: true, product: productOut(product) });
+  }));
 
   r.get('/menu', wrap(async (_req, res) => {
     res.json(await Product.find().sort('itemId'));

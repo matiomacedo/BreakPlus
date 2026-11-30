@@ -111,6 +111,7 @@ function visibleItems() {
   ].filter(Boolean);
 
   return allItems().filter((item) => {
+    const matchesActive = item.active !== false;
     const matchesCategory = state.category === 'Todos' || item.category === state.category;
     const matchesPeriod = state.period === 'Todos' ||
       (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period));
@@ -120,7 +121,7 @@ function visibleItems() {
       Array.isArray(item.allergens) && allergenNeeds.every((need) => !item.allergens.includes(need))
     );
 
-    return matchesCategory && matchesPeriod && matchesVegetarian && matchesAllergens;
+    return matchesActive && matchesCategory && matchesPeriod && matchesVegetarian && matchesAllergens;
   });
 }
 
