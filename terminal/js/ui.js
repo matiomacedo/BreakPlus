@@ -62,11 +62,11 @@ function tickTimes() {
 
 const icon = (name, cls = '') => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
 
-const emptyHTML = (title, text) => `
+const emptyHTML = (title, text = '') => `
   <div class="empty">
     ${icon('inbox', 'xl')}
     <b>${title}</b>
-    <span>${text}</span>
+    ${text ? `<span>${text}</span>` : ''}
   </div>`;
 
 const roleBadge = (o) => (o.role && o.role !== 'Estudante' ? `<span class="role">${escapeHtml(o.role)}</span>` : '');
@@ -167,12 +167,6 @@ function sideButtonHTML(o) {
   return `<button class="btn soft icon big danger-hover" data-act="cancel" data-number="${escapeHtml(o.number)}" title="Cancelar e reembolsar" aria-label="Cancelar e reembolsar">${icon('x')}</button>`;
 }
 
-const SPEED_HINT = {
-  received: 'Arrasta a barra para avançar de imediato',
-  preparing: 'Arrasta para a direita para marcar como pronto',
-  ready: 'Cliente a caminho do balcão',
-};
-
 function orderCardHTML(o, rank = null) {
   const step = STEPS.indexOf(o.status);
   const isNew = !ui.first && !ui.known.has(o.number);
@@ -222,7 +216,6 @@ function orderCardHTML(o, rank = null) {
           <input class="speed-input" type="range" min="0" max="2" step="1" value="${step}"
                  data-number="${escapeHtml(o.number)}" aria-label="Estado do pedido #${escapeHtml(o.ticket)}">
         </div>
-        <small>${SPEED_HINT[o.status]}</small>
       </div>
       <div class="buttons">${mainButtonHTML(o)}${sideButtonHTML(o)}</div>
     </div>
@@ -278,7 +271,7 @@ function renderOrders() {
   const queue = productionQueue();
   $('#queue').innerHTML = queue.length
     ? queue.map(({ order, rank }) => orderCardHTML(order, rank)).join('')
-    : emptyHTML('Sem pedidos na fila', 'Quando um aluno pedir na app, aparece aqui automaticamente.');
+    : emptyHTML('Sem pedidos na fila');
 
   const history = Store.history(5);
   $('#history').innerHTML = `
@@ -288,9 +281,7 @@ function renderOrders() {
         <h2>Histórico recente</h2>
         <span class="pill">Últimos</span>
       </div>
-      <p class="muted">Resolve enganos com 1 toque: <b>Anular pedido</b> repõe o stock e devolve o saldo ao aluno de imediato.</p>
       ${history.length ? history.map(historyItemHTML).join('') : '<p class="muted">Ainda não há pedidos entregues.</p>'}
-      <div class="tip">${icon('zap', 'ok')}<span>Sem leitores de QR: o aluno diz o número e o nome, e a fila corre mais depressa.</span></div>
     </div>`;
 }
 
@@ -338,7 +329,7 @@ function reservationCardHTML(o) {
 function renderReservations() {
   const list = Store.reservations();
   if (!list.length) {
-    $('#resv-list').innerHTML = emptyHTML('Sem reservas', 'As reservas feitas na app dos alunos aparecem aqui, por hora de levantamento.');
+    $('#resv-list').innerHTML = emptyHTML('Sem reservas');
     return;
   }
   const groups = {};
@@ -442,13 +433,13 @@ function ratingCardHTML(rating) {
 function renderRatings() {
   const list = $('#ratings-list');
   if (!Store.ratingsLoaded()) {
-    list.innerHTML = emptyHTML('A carregar avaliações', 'As avaliações aparecem aqui quando o servidor responder.');
+    list.innerHTML = emptyHTML('A carregar avaliações');
     return;
   }
   const ratings = Store.getRatings();
   list.innerHTML = ratings.length
     ? ratings.map(ratingCardHTML).join('')
-    : emptyHTML('Ainda sem avaliações', 'As avaliações dos alunos vão aparecer aqui.');
+    : emptyHTML('Ainda sem avaliações');
 }
 
 /* ==========================================================================

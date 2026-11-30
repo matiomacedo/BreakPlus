@@ -285,6 +285,11 @@ const ACTIONS = {
   }),
 
   /* --- Mais --- */
+  'toggle-gifts': (d) => {
+    const list = d.list === 'sent' ? 'sent' : 'received';
+    state.giftsExpanded[list] = !state.giftsExpanded[list];
+    renderMore();
+  },
   'toggle-pref': guarded((d) => 'pref:' + d.key, async (d, el) => {
     const turningOn = !state.prefs[d.key];
 
@@ -318,42 +323,6 @@ const ACTIONS = {
         Notifications.stopPush();
       }
     }
-  }),
-  'test-notification': guarded(() => 'test-notification', async () => {
-    if (!Notifications.supported()) return toast('Este dispositivo não suporta notificações');
-    const result = await Notifications.requestPermission();
-    if (result !== 'granted') {
-      return toast(result === 'denied'
-        ? 'Notificações bloqueadas nas definições do browser'
-        : 'Não foi possível ativar as notificações');
-    }
-    const shown = await Notifications.show('Break+ESTG · teste', {
-      body: 'Se vês isto, as notificações do sistema estão a funcionar.',
-      tag: 'bp-test',
-    });
-    toast(shown ? 'Notificação de teste enviada' : 'Não foi possível mostrar a notificação');
-  }),
-  'test-push': guarded(() => 'test-push', async () => {
-    if (!Notifications.supported()) return toast('Este dispositivo não suporta notificações');
-    const result = await Notifications.requestPermission();
-    if (result !== 'granted') {
-      return toast(result === 'denied'
-        ? 'Notificações bloqueadas nas definições do browser'
-        : 'Não foi possível ativar as notificações');
-    }
-    const subscribed = await Notifications.syncPush();
-    const r = await Auth.api('/api/push/test', {});
-    if (!r || !r.ok) {
-      return toast(r && r.reason === 'not_found'
-        ? 'A API ainda não tem o Web Push (falta atualizar o servidor no Render)'
-        : 'Não foi possível enviar o aviso pelo servidor');
-    }
-    if (!r.sent) {
-      return toast(subscribed
-        ? 'O servidor não encontrou nenhum dispositivo subscrito'
-        : 'Este dispositivo ainda não está subscrito. Tenta outra vez daqui a pouco');
-    }
-    toast(`Aviso enviado pelo servidor para ${r.sent} dispositivo${r.sent === 1 ? '' : 's'}`);
   }),
   'install-pwa': guarded(() => 'install', async () => {
     const installed = await PWA.promptInstall();

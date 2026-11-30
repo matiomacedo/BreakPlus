@@ -210,7 +210,7 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); color: var(--green); animation: ring 2s ease-out infinite; }
 
 .metrics {
-  display: flex; gap: 12px; flex: 1; min-width: 0; flex-wrap: wrap;
+  display: flex; gap: 12px; flex: 1; min-width: 300px; flex-wrap: wrap;
   padding-left: 20px; border-left: 2px solid color-mix(in srgb, var(--brand) 18%, transparent);
 }
 .metric {
@@ -308,7 +308,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .speed-labels span.on { color: var(--accent, var(--brand)); font-weight: 800; }
 /* Ponto do passo atual (antes era um caráter de texto que alguns telemóveis desenhavam como emoji). */
 .step-dot { display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
-.speed small { text-align: center; color: var(--mut); font-size: 14px; }
 
 .speed-bar { position: relative; height: 46px; border-radius: 16px; background: var(--chip); }
 .speed-track { position: absolute; left: 4px; right: 4px; top: 50%; height: 8px; margin-top: -4px; border-radius: 99px; background: var(--bd-strong); pointer-events: none; }
@@ -347,7 +346,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .hist-who small { color: var(--mut); font-size: 14px; }
 .hist .price { font-size: 16px; font-weight: 800; }
 .hist-items { padding: 8px 12px; border-radius: 12px; background: var(--card); color: var(--chipt); font-size: 14px; line-height: 20px; font-weight: 500; }
-.tip { display: flex; gap: 10px; align-items: flex-start; padding: 14px; border-radius: 16px; background: var(--chip); color: var(--chipt); font-size: 14px; line-height: 20px; }
 
 
 /* 6. RESERVAS ------------------------------------------------------------- */
@@ -523,13 +521,18 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 }
 .chart-hour { color: var(--mut); font-size: 14px; line-height: 18px; }
 
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 4px 20px; color: var(--mut); font-size: 14px; }
-
 
 /* 9. ECRÃS MAIS ESTREITOS ------------------------------------------------- */
 
+/* Os indicadores do turno são os primeiros a sair: em ecrãs com scaling
+   (portáteis a 125%/150%) não cabiam e espremiam-se numa coluna de 40px. */
+@media (max-width: 1700px) { .metrics { display: none; } }
 @media (max-width: 1560px) { .terminal-id { display: none; } }
-@media (max-width: 1260px) { .metrics { display: none; } .tabs { margin-left: auto; } }
+/* Abaixo disto a barra passa a duas linhas arrumadas: marca + ações, abas em baixo. */
+@media (max-width: 1320px) {
+  .tabs { order: 3; width: 100%; margin-left: 0; }
+  .actions { margin-left: auto; }
+}
 @media (max-width: 900px) {
   .topbar { padding: 10px 16px; gap: 12px; }
   .tabs { order: 3; width: 100%; }
