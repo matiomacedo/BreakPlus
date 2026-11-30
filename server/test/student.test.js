@@ -145,6 +145,8 @@ test('avaliações do prato incluem média e contagem no detalhe e no menu', asy
 
   assert.deepEqual([detail.status, detail.body.average, detail.body.count, detail.body.myRating.stars], [200, 4, 1, 4]);
   assert.deepEqual([menuProduct.ratingAverage, menuProduct.ratingCount], [4, 1]);
+});
+
 test('pedir agora quando o bar está fechado é recusado', async () => {
   clock.now = () => at('03:00');
   const token = await login();

@@ -28,7 +28,8 @@ function terminalRouter() {
   r.use(staffAuth);
 
   r.get('/menu', wrap(async (_req, res) => {
-    res.json(await Product.find().sort('itemId'));
+    const products = await Product.find().sort('itemId');
+    res.json(products.map(productOut));   // mesmo formato do /api/menu, sem _id
   }));
 
   // Estado do bar: todos os pedidos, stock, pausa e fila (sem carteiras nem dados de utilizadores)
@@ -81,6 +82,8 @@ function terminalRouter() {
     const rating = await Rating.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     if (!rating) throw fail('not_found', {}, 404);
     res.json({ ok: true, ratingId: String(rating._id), commentHidden: rating.commentHidden });
+  }));
+
   // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
   r.get('/summary', wrap(async (req, res) => {
     const day = req.query.day === undefined ? undefined : req.query.day;

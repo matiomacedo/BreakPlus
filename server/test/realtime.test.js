@@ -3,10 +3,13 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { io } = require('socket.io-client');
 const { startServer, stopServer, resetData, call, login, terminal, baseUrl, staff } = require('./helpers');
+const { clock, lisbonDateKey, lisbonEpoch } = require('../src/time');
 
+const realNow = clock.now;
 before(startServer);
-after(stopServer);
-beforeEach(resetData);
+after(async () => { clock.now = realNow; await stopServer(); });
+// Horário aberto para os testes de tempo real não dependerem da hora a que correm.
+beforeEach(async () => { clock.now = () => lisbonEpoch(lisbonDateKey(realNow()), '10:00'); await resetData(); });
 
 let sockets = [];
 afterEach(() => { sockets.forEach((s) => s.close()); sockets = []; });

@@ -148,6 +148,7 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
   if (nextMenuSignature === menuSignature) return;
 
   setMenuFromApi(menu);
+  setProducts(menu);              // a lista que as vistas usam também vem do /api/menu
   menuSignature = nextMenuSignature;
   subscribers.forEach((fn) => fn());
 }
@@ -162,6 +163,7 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
     const nextMenuSignature = JSON.stringify(menu);
     if (nextMenuSignature !== menuSignature) {
       setMenuFromApi(menu);
+      setProducts(menu);
       menuSignature = nextMenuSignature;
       menuChanged = true;
     }
@@ -178,6 +180,8 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
 
   signature = sig;
   data = hydrate(r);
+  /* O /api/menu é a fonte verdadeira mesmo quando o /state chegou em paralelo. */
+  if (Array.isArray(menu)) setProducts(menu);
   writeCache(r);
   subscribers.forEach((fn) => fn());
 }

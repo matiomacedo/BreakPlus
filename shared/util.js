@@ -9,19 +9,29 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------- Pratos e pedidos ---------- */
 
-const findItem = (id) => ITEMS.find((item) => String(item.id) === String(id)) || {
+/* O catálogo da API é a fonte verdadeira (shared/api.js guarda-o em BREAKPLUS_PRODUCTS);
+   ITEMS é o fallback local enquanto a API não responde. */
+const allItems = () => (Array.isArray(window.BREAKPLUS_PRODUCTS) ? window.BREAKPLUS_PRODUCTS : ITEMS);
+
+/* Nunca devolve null: um produto antigo/desativado mostra um nome genérico em vez
+   de rebentar a app (histórico, terminal, carrinho). */
+const findItem = (id) => allItems().find((item) => String(item.id) === String(id)) || {
   id,
   name: 'Produto indisponível',
   price: 0,
   stock: 0,
   category: '',
   periods: [],
+  allergens: [],
+  dietary: [],
   image: '',
   subtitle: '',
   description: '',
   priceLabel: '',
   tag: '',
   badges: [],
+  ratingAverage: 0,
+  ratingCount: 0,
 };
 
 function setMenuFromApi(products) {
@@ -32,13 +42,16 @@ function setMenuFromApi(products) {
 
     return {
       ...defaults,
+      ...product,
       id: product.itemId,
       name: product.name ?? defaults.name ?? 'Produto indisponível',
       price: Number(product.price) || 0,
       stock: Number(product.stock) || 0,
       category: product.category ?? defaults.category ?? '',
       periods: product.periods ?? defaults.periods ?? [],
-      image: product.photo || defaults.image || '',
+      image: product.photo || product.image || defaults.image || '',
+      allergens: product.allergens ?? defaults.allergens ?? [],
+      dietary: product.dietary ?? defaults.dietary ?? [],
     };
   });
 }

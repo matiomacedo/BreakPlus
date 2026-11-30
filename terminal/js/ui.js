@@ -100,7 +100,7 @@ function productionQueue() {
   const received = all.filter((o) => o.status === 'received');
 
   const ranked = typeof QueueEngine !== 'undefined'
-    ? QueueEngine.rankOrders(received, { items: ITEMS, currentTime: Date.now() })
+    ? QueueEngine.rankOrders(received, { items: allItems(), currentTime: Date.now() })
     : received.sort(byArrival).map((order, index) => ({ order, position: index + 1, reasoning: '' }));
 
   return [
@@ -125,7 +125,7 @@ function renderTopbar() {
   const queueCount = Store.queue().length;
   const reservations = Store.reservations();
   const dueSoon = reservations.some((o) => o.status === 'reserved' && pickupDate(o) - Date.now() <= 20 * 60000);
-  const soldOut = ITEMS.filter((item) => item.stock === 0).length;
+  const soldOut = allItems().filter((item) => item.stock === 0).length;
 
   $('#b-orders').textContent = queueCount;
   const resv = $('#b-resv');
@@ -392,10 +392,7 @@ function renderStock() {
     lastStockSignature = signature;
   }
 
-  if (grid.dataset.menuSignature !== menuSignature) {
-    grid.innerHTML = ITEMS.map(stockCardHTML).join('');
-    grid.dataset.menuSignature = menuSignature;
-  }
+  const stock = Store.get().stock || {};
   let ok = 0, low = 0, out = 0;
   items.forEach((item) => {
     const qty = stock[item.id] ?? 0;
@@ -414,7 +411,7 @@ function renderStock() {
   });
 
   $('#stock-summary').innerHTML = `
-    <span><i class="dot s-ready"></i>${ok} disponíveis</span>
+    <span><i class="dot s-ready"></i>${plural(ok, 'disponível', 'disponíveis')}</span>
     ${low ? `<span><i class="dot s-received"></i>${low} com pouco stock</span>` : ''}
     <span><i class="dot st-out"></i>${out} esgotado${out === 1 ? '' : 's'}</span>`;
 }
