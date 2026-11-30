@@ -39,7 +39,16 @@ function setMenuFromApi(products) {
       stock: Number(product.stock) || 0,
       category: product.category ?? defaults.category ?? '',
       periods: product.periods ?? defaults.periods ?? [],
+      subtitle: product.subtitle ?? defaults.subtitle ?? '',
+      description: product.description ?? defaults.description ?? '',
+      priceLabel: product.priceLabel ?? defaults.priceLabel ?? '',
       image: product.photo || defaults.image || '',
+      meta: product.meta ?? defaults.meta ?? '',
+      tag: product.tag ?? defaults.tag ?? '',
+      tagStyle: product.tagStyle ?? defaults.tagStyle ?? '',
+      badges: Array.isArray(product.badges) ? product.badges : (defaults.badges || []),
+      allergens: Array.isArray(product.allergens) ? product.allergens : (defaults.allergens || []),
+      dietary: Array.isArray(product.dietary) ? product.dietary : (defaults.dietary || []),
     };
   });
 }
