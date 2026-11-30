@@ -157,6 +157,8 @@ function terminalRouter() {
     const rating = await Rating.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     if (!rating) throw fail('not_found', {}, 404);
     res.json({ ok: true, ratingId: String(rating._id), commentHidden: rating.commentHidden });
+  }));
+
   // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
   r.get('/summary', wrap(async (req, res) => {
     const day = req.query.day === undefined ? undefined : req.query.day;

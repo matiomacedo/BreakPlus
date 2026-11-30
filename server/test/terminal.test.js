@@ -25,6 +25,7 @@ const TERMINAL_ROUTES = [
   ['/paused', { paused: true }],
   ['/ratings', undefined],
   ['/ratings/000000000000000000000000/visibility', { hidden: true }],
+  ['/products', { name: 'Sopa', price: 1.5 }],
 ];
 
 test('sem sessão → 401 em todas as rotas do terminal', async () => {
@@ -81,6 +82,50 @@ test('o terminal mostra os produtos que vêm da BD, incluindo a foto do café', 
   );
   assert.deepEqual([coffee.name, coffee.price, coffee.photo], ['Café', 0.7, 'images/cafe.png']);
   assert.equal(coffee._id, undefined);
+});
+
+test('o terminal cria e edita produtos com validação do nome e do preço', async () => {
+  const payload = {
+    name: 'Sopa do dia', price: 1.8, description: 'Sopa de legumes', category: 'Bebidas',
+    periods: ['Almoço'], allergens: ['celery'], photo: 'images/sumo-laranja-natural.png',
+  };
+  const created = await terminal('/products', { body: payload });
+  assert.equal(created.status, 201);
+  assert.deepEqual(
+    [created.body.product.itemId, created.body.product.name, created.body.product.price, created.body.product.active, created.body.product.stock],
+    [3, 'Sopa do dia', 1.8, true, 20],
+  );
+
+  const edited = await terminal(`/products/${created.body.product.itemId}`, {
+    method: 'PUT', body: { ...payload, name: 'Creme do dia', price: 2.1 },
+  });
+  assert.deepEqual([edited.status, edited.body.product.name, edited.body.product.price], [200, 'Creme do dia', 2.1]);
+
+  const missingName = await terminal('/products', { body: { ...payload, name: '   ' } });
+  const invalidPrice = await terminal('/products', { body: { ...payload, price: 0 } });
+  assert.deepEqual([missingName.status, missingName.body.reason], [400, 'product_name']);
+  assert.deepEqual([invalidPrice.status, invalidPrice.body.reason], [400, 'product_price']);
+});
+
+test('desativar produto mantém o nome para o histórico e impede novos pedidos', async () => {
+  const created = await terminal('/products', { body: { name: 'Bolo de maçã', price: 2.5 } });
+  const itemId = created.body.product.itemId;
+  const studentToken = await login();
+  const oldOrder = await placeNow(studentToken, { [itemId]: 1 });
+
+  const disabled = await terminal(`/products/${itemId}/active`, {
+    method: 'PUT', body: { active: false },
+  });
+  assert.deepEqual([disabled.status, disabled.body.product.active], [200, false]);
+
+  const menu = await call('/api/menu', { token: studentToken });
+  const product = menu.body.find((item) => item.itemId === itemId);
+  assert.deepEqual([product.name, product.active], ['Bolo de maçã', false]);
+  const history = await call('/api/state', { token: studentToken });
+  assert.equal(history.body.orders.some((order) => order.number === oldOrder.number), true);
+
+  const newOrder = await call('/api/orders', { token: studentToken, body: { type: 'now', items: { [itemId]: 1 } } });
+  assert.deepEqual([newOrder.status, newOrder.body.reason], [409, 'stock']);
 });
 
 test('terminal lista avaliações e pode ocultar e voltar a mostrar um comentário', async () => {
