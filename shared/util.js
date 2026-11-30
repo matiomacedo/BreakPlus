@@ -9,17 +9,49 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* ---------- Pratos e pedidos ---------- */
 
-const findItem = (id) => ITEMS.find((item) => item.id == id);
+const findItem = (id) => ITEMS.find((item) => String(item.id) === String(id)) || {
+  id,
+  name: 'Produto indisponível',
+  price: 0,
+  stock: 0,
+  category: '',
+  periods: [],
+  image: '',
+  subtitle: '',
+  description: '',
+  priceLabel: '',
+  tag: '',
+  badges: [],
+};
+
+function setMenuFromApi(products) {
+  if (!Array.isArray(products)) return;
+
+  ITEMS = products.map((product) => {
+    const defaults = DEFAULT_ITEMS.get(String(product.itemId)) || {};
+
+    return {
+      ...defaults,
+      id: product.itemId,
+      name: product.name ?? defaults.name ?? 'Produto indisponível',
+      price: Number(product.price) || 0,
+      stock: Number(product.stock) || 0,
+      category: product.category ?? defaults.category ?? '',
+      periods: product.periods ?? defaults.periods ?? [],
+      image: product.photo || defaults.image || '',
+    };
+  });
+}
 
 /** items = { [idDoPrato]: quantidade } */
 const itemsTotal = (items) =>
-  Object.entries(items).reduce((sum, [id, qty]) => sum + qty * findItem(id).price, 0);
+  Object.entries(items).reduce((sum, [id, qty]) => sum + qty * (findItem(id)?.price || 0), 0);
 
 const itemsCount = (items) => Object.values(items).reduce((sum, qty) => sum + qty, 0);
 
 /** "2× Tosta Mista..., 1× Sumo..." */
 const itemsSummary = (items) =>
-  Object.entries(items).map(([id, qty]) => `${qty}× ${findItem(id).name}`).join(', ');
+  Object.entries(items).map(([id, qty]) => `${qty}× ${findItem(id)?.name || 'Produto'}`).join(', ');
 
 /* ---------- Datas e horas ---------- */
 

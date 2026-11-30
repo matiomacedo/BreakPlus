@@ -1,12 +1,15 @@
 /* Rotas do terminal do bar (montadas em /api/terminal). Exigem sessão de uma funcionária
    (papel "staff", mesmo login em 2 passos da app). Cada ação fica registada com o nome dela. */
 const express = require('express');
-const { Product, Order } = require('./models');
+const { Product, Order, Rating } = require('./models');
 const { fail, wrap } = require('./http');
+const { productOut } = require('./catalogue');
 const { barSettings, queueStats, findOrder, pushAction, ticketOf, cancelOrder, USER_FIELDS, currentCustomer } = require('./orders');
 const push = require('./push');
 const { staffAuth } = require('./auth');
 const realtime = require('./realtime');
+const { daySummary } = require('./summary');
+const { sweepReservations } = require('./reservations');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
 
@@ -24,18 +27,64 @@ function terminalRouter() {
 
   r.use(staffAuth);
 
+  r.get('/menu', wrap(async (_req, res) => {
+    res.json(await Product.find().sort('itemId'));
+  }));
+
   // Estado do bar: todos os pedidos, stock, pausa e fila (sem carteiras nem dados de utilizadores)
   r.get('/state', wrap(async (_req, res) => {
+    await sweepReservations();                   // o balcão vê logo as reservas atrasadas/canceladas
     const [products, set, orders, stats] = await Promise.all([
-      Product.find(), barSettings(),
+      Product.find().sort('itemId'), barSettings(),
       Order.find().sort({ number: -1 }).limit(200).populate('user', USER_FIELDS),
       queueStats(),
     ]);
     res.json({
       stock: Object.fromEntries(products.map((p) => [p.itemId, p.stock])),
+      products: products.map(productOut),          // o terminal mostra exatamente o que está na BD
       paused: set.paused, ...stats,
       orders: orders.map(terminalOrder),
     });
+  }));
+
+  r.get('/ratings', wrap(async (_req, res) => {
+    const [ratings, products] = await Promise.all([
+      Rating.find().sort({ createdAt: -1 }).limit(300).populate('user', 'name').lean(),
+      Product.find().select('itemId name').lean(),
+    ]);
+    const productNames = new Map(products.map((product) => [product.itemId, product.name]));
+    res.json({
+      ok: true,
+      ratings: ratings.map((rating) => ({
+        id: String(rating._id),
+        productId: rating.productId,
+        productName: productNames.get(rating.productId) || 'Produto',
+        studentName: rating.user?.name || 'Aluno',
+        stars: rating.stars,
+        comment: rating.comment || '',
+        commentHidden: !!rating.commentHidden,
+        commentHiddenAt: rating.commentHiddenAt || null,
+        commentHiddenBy: rating.commentHiddenBy || '',
+        createdAt: rating.createdAt,
+      })),
+    });
+  }));
+
+  r.post('/ratings/:id/visibility', wrap(async (req, res) => {
+    const { hidden } = req.body;
+    if (!/^[\da-f]{24}$/i.test(req.params.id)) throw fail('not_found', {}, 404);
+    if (typeof hidden !== 'boolean') throw fail('visibility');
+
+    const update = hidden
+      ? { $set: { commentHidden: true, commentHiddenAt: new Date(), commentHiddenBy: req.user.name } }
+      : { $set: { commentHidden: false }, $unset: { commentHiddenAt: 1, commentHiddenBy: 1 } };
+    const rating = await Rating.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    if (!rating) throw fail('not_found', {}, 404);
+    res.json({ ok: true, ratingId: String(rating._id), commentHidden: rating.commentHidden });
+  // Resumo do dia (agregações no servidor). Sem `day`, usa hoje em Lisboa.
+  r.get('/summary', wrap(async (req, res) => {
+    const day = req.query.day === undefined ? undefined : req.query.day;
+    res.json(await daySummary(day));
   }));
 
   r.post('/orders/:id/status', wrap(async (req, res) => {
@@ -56,7 +105,9 @@ function terminalRouter() {
     // Aviso imediato ao aluno (chega mesmo com a app fechada).
     if (status === 'ready' && prev !== 'ready') {
       push.notifyUser(updated.user, {
-        title: `Pedido #${ticketOf(updated)} pronto!`,
+        title: updated.giftFromName
+          ? `Café oferecido por ${updated.giftFromName} pronto!`
+          : `Pedido #${ticketOf(updated)} pronto!`,
         body: 'Levanta no balcão e mostra a senha.',
         tag: `bp-order-${updated.number}-ready`,
       });
@@ -88,7 +139,7 @@ function terminalRouter() {
     realtime.orderChanged(o.user);
     push.notifyUser(o.user, {
       title: `Pedido #${ticketOf(o)} cancelado`,
-      body: 'O valor foi devolvido ao teu saldo.',
+      body: o.giftCode ? 'O bar anulou este café oferecido.' : 'O valor foi devolvido ao teu saldo.',
       tag: `bp-order-${o.number}-cancel`,
     });
     await o.populate('user', USER_FIELDS);

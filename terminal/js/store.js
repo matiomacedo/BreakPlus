@@ -4,18 +4,37 @@
    ========================================================================== */
 
 const terminalRequest = (path, body) => Auth.api('/api/terminal' + path, body);
+let ratingCache = [];
+let ratingsLoaded = false;
 
 const Store = createStore({
   request: terminalRequest,
+  menuPath: '/menu',
   statePath: '/state',
   socketAuth: () => ({ token: Auth.token() }),
   onConnection: (ok, reason) => showConnection(ok, reason),      // em terminal/js/ui.js
-  actions: ({ post }) => ({
+  actions: ({ request, post }) => ({
+    summary: (day) => request(`/summary?day=${encodeURIComponent(day)}`),
     setStatus: (id, status) => post(`/orders/${id}/status`, { status }),
     notify: (id) => post(`/orders/${id}/notify`, {}),
     cancelOrder: (id) => post(`/orders/${id}/cancel`, {}),
     adjustStock: (id, delta) => post(`/stock/${id}`, { delta }),
     setStock: (id, qty) => post(`/stock/${id}`, { set: qty }),
     setPaused: (paused) => post('/paused', { paused }),
+    getRatings: () => ratingCache,
+    loadRatings: async () => {
+      const result = await request('/ratings');
+      if (result.ok) {
+        ratingCache = Array.isArray(result.ratings) ? result.ratings : [];
+        ratingsLoaded = true;
+      }
+      return result;
+    },
+    ratingsLoaded: () => ratingsLoaded,
+    setCommentVisibility: async (id, hidden) => {
+      const result = await post(`/ratings/${id}/visibility`, { hidden });
+      if (result.ok) await Store.loadRatings();
+      return result;
+    },
   }),
 });

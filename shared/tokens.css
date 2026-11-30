@@ -1,7 +1,37 @@
-/* Tokens de design partilhados pela app dos alunos e pelo terminal. */
+/* Tokens de design partilhados pela app dos alunos e pelo terminal.
+
+   Arquitetura em três camadas:
+     1. Primitivos  — escalas de espaço, raio, duração e elevação.
+     2. Semânticos  — papéis (fundo, texto, marca, estados). São o contrato
+                      usado por todas as folhas de estilo: os nomes antigos
+                      (--bg, --brand, --gold, --ink, --mut, ...) mantêm-se.
+     3. Componente  — atalhos com significado de componente (--panel,
+                      --card-radius, --shadow-brand...).
+
+   A paleta Cors não muda: --brand, --gold, --ink e --mut conservam
+   exatamente os valores anteriores, no claro e no escuro. */
 
 :root {
   color-scheme: light;                     /* controlos nativos e scrollbars acompanham o tema */
+
+  /* --- 1. PRIMITIVOS ---------------------------------------------------- */
+
+  /* Ritmo de 4/8px: usado para manter o espaçamento consistente entre vistas. */
+  --sp-1: 4px;   --sp-2: 8px;   --sp-3: 12px;  --sp-4: 16px;
+  --sp-5: 20px;  --sp-6: 24px;  --sp-8: 32px;
+
+  /* Uma única escala de raio, em vez de valores avulsos por componente. */
+  --r-sm: 12px;  --r-md: 16px;  --r-lg: 20px;  --r-xl: 24px;
+  --r-2xl: 28px; --r-pill: 999px;
+
+  /* Durações: imediato para resposta ao toque, base para estados, lento para
+     painéis e indicadores. Motion contido (Jakub/Emil), nunca decorativo. */
+  --t-fast: .18s;
+  --t-base: .28s;
+  --t-slow: .55s;
+
+  /* --- 2. SEMÂNTICOS (PALETA — NÃO ALTERAR) ----------------------------- */
+
   --bg: #F4F5F7;
   --card: #fff;
   --ink: #0F172A;
@@ -12,10 +42,10 @@
   --brand: hsl(188, 80%, 18%);          /* verde-azulado escuro (cor principal) */
   --onb: #fff;                          /* texto sobre a cor principal */
   --gold: #F0A800;                      /* dourado do logótipo (detalhes) */
-  --green: #047857;                        /* verde escuro: texto branco com contraste >= 4,5:1 */
-  --on-green: #fff;                        /* texto sobre fundo verde */
+  --green: #047857;                     /* verde escuro: texto branco com contraste >= 4,5:1 */
+  --on-green: #fff;                     /* texto sobre fundo verde */
   --danger: #DC2626;
-  --on-danger: #fff;                       /* texto sobre fundo vermelho */
+  --on-danger: #fff;                    /* texto sobre fundo vermelho */
   --danger-bg: #FEE2E2;  --danger-t: #B91C1C;
 
   --chip: #F1F5F9;
@@ -28,12 +58,24 @@
   --mint: #ECFDF5;  --mintt: #047857;   /* badge verde */
   --warn: #FFFBEB;  --warnt: #B45309;   /* badge amarelo */
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 2px 8px -2px rgba(15, 23, 42, .06);
-  --shadow-md: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px -12px rgba(15, 23, 42, .16);
-  --shadow-lg: 0 24px 56px -16px rgba(15, 23, 42, .28);
+  /* Elevação em camadas finas e transparentes: adapta-se a qualquer fundo e
+     substitui a sensação de "caixa com borda" por profundidade real. */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04), 0 2px 6px -2px rgba(15, 23, 42, .08);
+  --shadow-md: 0 1px 2px rgba(15, 23, 42, .03), 0 4px 8px -4px rgba(15, 23, 42, .08), 0 14px 30px -12px rgba(15, 23, 42, .16);
+  --shadow-lg: 0 2px 4px rgba(15, 23, 42, .03), 0 12px 24px -10px rgba(15, 23, 42, .16), 0 28px 56px -20px rgba(15, 23, 42, .28);
+  --shadow-brand: 0 10px 24px -10px color-mix(in srgb, var(--brand) 72%, transparent);
 
-  --ease: cubic-bezier(.22, 1, .36, 1);       /* saída suave */
-  --spring: cubic-bezier(.32, .72, 0, 1);     /* painéis e indicadores */
+  /* Curvas: saída suave (entradas/hover) e mola sem overshoot (painéis). */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.32, .72, 0, 1);
+
+  /* --- 3. COMPONENTE --------------------------------------------------- */
+
+  --card-bg: var(--card);
+  --card-radius: var(--r-xl);
+  --panel: color-mix(in srgb, var(--ink) 4%, var(--card));  /* caixas dentro de cartões */
+  --brand-wash: color-mix(in srgb, var(--brand) 6%, transparent);
+  --focus-ring: var(--brand);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -59,9 +101,9 @@
     --danger: #F87171;  --on-danger: #2A0707;
     --danger-bg: #3a1618;  --danger-t: #FCA5A5;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
-    --shadow-md: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -12px rgba(0, 0, 0, .6);
-    --shadow-lg: 0 24px 56px -16px rgba(0, 0, 0, .7);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 8px -4px rgba(0, 0, 0, .4), 0 14px 30px -12px rgba(0, 0, 0, .6);
+    --shadow-lg: 0 2px 4px rgba(0, 0, 0, .35), 0 12px 24px -10px rgba(0, 0, 0, .55), 0 28px 56px -20px rgba(0, 0, 0, .7);
+    /* --panel, --card-bg, --brand-wash e --shadow-brand derivam de --ink,
+       --card e --brand, por isso acompanham o tema automaticamente. */
   }
 }
-
-

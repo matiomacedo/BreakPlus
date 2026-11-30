@@ -104,6 +104,60 @@ test('pedir agora desconta o saldo e o stock e entra na fila como "received"', a
   assert.equal(s.body.queueSize, 1);
 });
 
+test('aluno sem pedido concluído do prato recebe 403 ao avaliar', async () => {
+  const token = await login();
+  const r = await call('/api/ratings', { token, body: { productId: 1, stars: 5 } });
+  assert.deepEqual([r.status, r.body.reason], [403, 'rating_forbidden']);
+});
+
+test('segunda avaliação do mesmo aluno e prato atualiza a anterior', async () => {
+  const { Order, Rating } = require('../src/models');
+  const token = await login();
+  const placed = await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } });
+  assert.equal(placed.body.ok, true);
+  await Order.updateOne({ number: placed.body.order.number }, { $set: { status: 'done' } });
+
+  const first = await call('/api/ratings', {
+    token,
+    body: { productId: 1, stars: 3, comment: 'Bom' },
+  });
+  const second = await call('/api/ratings', {
+    token,
+    body: { productId: 1, stars: 5, comment: 'Muito bom' },
+  });
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.deepEqual([second.body.rating.stars, second.body.rating.comment], [5, 'Muito bom']);
+  assert.equal(await Rating.countDocuments({ productId: 1 }), 1);
+});
+
+test('avaliações do prato incluem média e contagem no detalhe e no menu', async () => {
+  const { Order } = require('../src/models');
+  const token = await login();
+  const placed = await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } });
+  await Order.updateOne({ number: placed.body.order.number }, { $set: { status: 'done' } });
+  await call('/api/ratings', { token, body: { productId: 1, stars: 4, comment: 'Gostei' } });
+
+  const detail = await call('/api/products/1/ratings', { token });
+  const state = await call('/api/state', { token });
+  const menuProduct = state.body.products.find((product) => product.itemId === 1);
+
+  assert.deepEqual([detail.status, detail.body.average, detail.body.count, detail.body.myRating.stars], [200, 4, 1, 4]);
+  assert.deepEqual([menuProduct.ratingAverage, menuProduct.ratingCount], [4, 1]);
+test('pedir agora quando o bar está fechado é recusado', async () => {
+  clock.now = () => at('03:00');
+  const token = await login();
+
+  const r = await call('/api/orders', {
+    token,
+    body: { type: 'now', items: { 1: 1 } },
+  });
+
+  assert.equal(r.status, 400);
+  assert.equal(r.body.reason, 'closed');
+});
+
 test('o primeiro pedido do dia recebe a senha 1 e as seguintes sobem; o número único continua a crescer', async () => {
   const token = await login();
   const a = (await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } })).body.order;

@@ -2,22 +2,20 @@
    de um aluno/docente; /auth/me serve qualquer papel (o terminal também valida a sessão aqui). */
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const { User, Product, Order, Transaction, PushSubscription, Slot } = require('./models');
+const { User, Product, Order, Transaction, PushSubscription, Slot, Gift, Rating } = require('./models');
 const { verify, sign, auth, studentAuth, takeAttempt, failAttempt, lockMinutes, publicUser, SECRET, MAX_FAILS } = require('./auth');
 const { inTx } = require('./db');
 const { fail, wrap } = require('./http');
-const { r2, barSettings, queueStats, popularItems, clearPopularCache, cancelOrder, USER_FIELDS, currentCustomer } = require('./orders');
+const { r2, barSettings, queueStats, popularItems, clearPopularCache, cancelOrder, USER_FIELDS, orderOut, nextOrderTicket } = require('./orders');
+const { refundExpired, giftOut } = require('./gifts');
+const { sweepReservations } = require('./reservations');
+const { productOut } = require('./catalogue');
 const push = require('./push');
 const realtime = require('./realtime');
 const { clock, lisbonDateKey, lisbonEpoch, toMinutes } = require('./time');
 const { loadSharedData } = require('./shared-data');
 
-const { RESERVATION, BAR } = loadSharedData();     // mesmas regras que a app (shared/data.js)
-const orderOut = (o, uid) => {
-  const obj = o.toObject();
-  const userId = obj.user && obj.user._id ? obj.user._id : obj.user;
-  return { ...obj, user: userId, mine: String(userId) === String(uid), ...currentCustomer(o) };
-};
+const { RESERVATION, BAR, GIFT, ITEMS } = loadSharedData();   // mesmas regras que a app (shared/data.js)
 
 /**
  * Porque é que a hora de levantamento não serve (Europe/Lisbon), ou null se servir:
@@ -32,6 +30,25 @@ function pickupError(pickupKey, pickupTime, now = clock.now()) {
   const minuteNow = Math.floor(now / 60000) * 60000;
   return lisbonEpoch(pickupKey, pickupTime) - minuteNow < RESERVATION.minLeadMin * 60000 ? 'lead' : null;
 }
+function barIsOpen(now = clock.now()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Lisbon',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now));
+
+  const hour = parts.find((p) => p.type === 'hour').value;
+  const minute = parts.find((p) => p.type === 'minute').value;
+  const current = toMinutes(`${hour}:${minute}`);
+  const open = toMinutes(BAR.open);
+  const close = toMinutes(BAR.close);
+
+  // Também funciona se o horário atravessar a meia-noite.
+  return open <= close
+    ? current >= open && current < close
+    : current >= open || current < close;
+}
 
 /** Hora de levantamento (ms) calculada no servidor (o `pickupAt` do cliente é ignorado); null se não servir. */
 const pickupAtFor = (pickupKey, pickupTime, now = clock.now()) =>
@@ -43,6 +60,24 @@ async function slotsToday() {
   const full = await Slot.find({ key, count: { $gte: RESERVATION.slotCapacity } }).sort('time').select('time');
   return { key, full: full.map((s) => s.time) };
 }
+
+/** Média (uma casa decimal) e número de avaliações, indexados pelo id público do produto. */
+async function ratingSummaries(productIds) {
+  if (!productIds.length) return new Map();
+  const rows = await Rating.aggregate([
+    { $match: { productId: { $in: productIds } } },
+    { $group: { _id: '$productId', average: { $avg: '$stars' }, count: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map((row) => [row._id, {
+    average: Math.round(row.average * 10) / 10,
+    count: row.count,
+  }]));
+}
+
+const productWithRatingSummary = (product, summaries) => {
+  const summary = summaries.get(product.itemId) || { average: 0, count: 0 };
+  return { ...productOut(product), ratingAverage: summary.average, ratingCount: summary.count };
+};
 
 /** Garante que o contador da hora existe, FORA da transação: duas primeiras reservas em paralelo para a mesma
     hora não podem chocar no índice único dentro da transação (E11000 não é repetido sozinho → erro 500). */
@@ -157,27 +192,99 @@ function studentRouter() {
 
   // Estado da app: só os pedidos e a carteira de quem tem sessão + fila global (tempo de espera) + "Mais pedido"
   r.get('/state', studentAuth, wrap(async (req, res) => {
-    const [products, set, orders, txs, stats, popular, slots] = await Promise.all([
-      Product.find(), barSettings(),
+    // Regras de tempo aplicadas ao ler: ofertas prescritas e reservas não levantadas.
+    await refundExpired();
+    await sweepReservations();
+    const me = await User.findById(req.user._id) || req.user;   // saldo pode ter mudado na limpeza acima
+    const [products, set, orders, txs, received, sent, stats, popular, slots] = await Promise.all([
+      Product.find().sort('itemId'), barSettings(),
       Order.find({ user: req.user._id }).sort({ number: -1 }).limit(200).populate('user', USER_FIELDS),
       Transaction.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50),
+      Gift.find({ to: req.user._id }).sort({ createdAt: -1 }).limit(50),
+      Gift.find({ from: req.user._id }).sort({ createdAt: -1 }).limit(50),
       queueStats(), popularItems(), slotsToday(),
     ]);
+    const summaries = await ratingSummaries(products.map((product) => product.itemId));
+    // O preço da oferta é o preço real da base de dados (pode ter sido ajustado no Atlas);
+    // a app mostra este valor em vez de um texto fixo, para não prometer 0,80 € e cobrar outro.
+    const giftProduct = products.find((p) => p.itemId === GIFT.itemId);
+    const giftFallback = ITEMS.find((i) => i.id === GIFT.itemId)?.price ?? 0.8;
     res.json({
       stock: Object.fromEntries(products.map((p) => [p.itemId, p.stock])),
+      products: products.map((product) => productWithRatingSummary(product, summaries)),
+      giftPrice: r2(giftProduct?.price ?? giftFallback),
       paused: set.paused, ...stats, popular, slots,
-      wallet: { balance: req.user.balance, transactions: txs },
+      wallet: { balance: me.balance, transactions: txs },
       orders: orders.map((o) => orderOut(o, req.user._id)),
+      gifts: { received: received.map(giftOut), sent: sent.map(giftOut) },
     });
   }));
 
   // Ocupação das horas de reserva de hoje (as reservas são só para o dia atual)
-  r.get('/slots', studentAuth, wrap(async (_req, res) => res.json({ ok: true, ...(await slotsToday()) })));
+  r.get('/slots', studentAuth, wrap(async (_req, res) => {
+    await sweepReservations();                  // uma reserva não levantada liberta o lugar da hora
+    res.json({ ok: true, ...(await slotsToday()) });
+  }));
 
-  r.get('/menu', studentAuth, wrap(async (_req, res) => res.json(await Product.find().sort('itemId'))));
+  r.get('/menu', studentAuth, wrap(async (_req, res) => {
+    const products = await Product.find().sort('itemId');
+    const summaries = await ratingSummaries(products.map((product) => product.itemId));
+    res.json(products.map((product) => productWithRatingSummary(product, summaries)));
+  }));
   r.get('/orders/mine', studentAuth, wrap(async (req, res) => {
     const orders = await Order.find({ user: req.user._id }).sort({ number: -1 }).populate('user', USER_FIELDS);
     res.json(orders.map((o) => orderOut(o, req.user._id)));
+  }));
+
+  /* ---------- Avaliações ---------- */
+
+  r.get('/products/:id/ratings', studentAuth, wrap(async (req, res) => {
+    const productId = Number(req.params.id);
+    if (!Number.isInteger(productId) || productId <= 0) throw fail('product');
+    if (!await Product.exists({ itemId: productId })) throw fail('product', {}, 404);
+
+    const [ratings, summaries, myRating] = await Promise.all([
+      Rating.find({ productId, commentHidden: { $ne: true } }).sort({ createdAt: -1 }).select('stars comment createdAt').lean(),
+      ratingSummaries([productId]),
+      Rating.findOne({ productId, user: req.user._id }).select('stars comment updatedAt').lean(),
+    ]);
+    const summary = summaries.get(productId) || { average: 0, count: 0 };
+    res.json({ ok: true, productId, average: summary.average, count: summary.count, ratings, myRating });
+  }));
+
+  r.post('/ratings', studentAuth, wrap(async (req, res) => {
+    const productId = Number(req.body?.productId);
+    const stars = Number(req.body?.stars);
+    const comment = req.body?.comment === undefined ? '' : req.body.comment;
+
+    if (!Number.isInteger(productId) || productId <= 0) throw fail('product');
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw fail('rating');
+    if (typeof comment !== 'string' || comment.trim().length > 200) throw fail('comment');
+
+    const productExists = await Product.exists({ itemId: productId });
+    if (!productExists) throw fail('product', {}, 404);
+
+    const completedOrder = await Order.exists({
+      user: req.user._id,
+      status: 'done',
+      [`items.${productId}`]: { $gt: 0 },
+    });
+    if (!completedOrder) throw fail('rating_forbidden', {}, 403);
+
+    const rating = await Rating.findOneAndUpdate(
+      { user: req.user._id, productId },
+      { $set: { stars, comment: comment.trim() } },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+    res.json({
+      ok: true,
+      rating: {
+        productId: rating.productId,
+        stars: rating.stars,
+        comment: rating.comment,
+        updatedAt: rating.updatedAt,
+      },
+    });
   }));
 
   /* ---------- Pedidos ---------- */
@@ -197,6 +304,7 @@ function studentRouter() {
     const out = await inTx(async (session) => {
       const set = await barSettings({}, session);
       if (type === 'now' && set.paused) throw fail('paused');
+      if (type === 'now' && !barIsOpen()) throw fail('closed');
       if (reservation) await takeSlot(pickupKey, pickupTime, session);
       let total = 0;
       for (const [id, qty] of Object.entries(items)) {
@@ -209,12 +317,9 @@ function studentRouter() {
       const u = await User.findOneAndUpdate({ _id: req.user._id, balance: { $gte: total } }, { $inc: { balance: -total } }, { session, new: true });
       if (!u) throw fail('balance', {}, 402);
       // Número único (sequencial) + senha do dia: a primeira senha de cada dia (Lisboa) é 1.
-      const today = lisbonDateKey();
-      const s2 = await barSettings({ $inc: { lastNumber: 1 } }, session);
-      const ticket = s2.ticketDay === today ? s2.lastTicket + 1 : 1;
-      await barSettings({ ticketDay: today, lastTicket: ticket }, session);
+      const { number, ticket, ticketDay } = await nextOrderTicket(session);
       const [order] = await Order.create([{
-        number: s2.lastNumber, ticket, ticketDay: today, user: u._id, customer: u.name, role: u.roleLabel, type, items, total,
+        number, ticket, ticketDay, user: u._id, customer: u.name, role: u.roleLabel, type, items, total,
         status: reservation ? 'reserved' : 'received',
         ...(reservation ? { pickupKey, pickupTime, pickupAt } : {}), queuedAt: type === 'now' ? Date.now() : undefined,
       }], { session });

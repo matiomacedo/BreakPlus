@@ -30,29 +30,91 @@ async function requestJson(path, { body, headers = {} } = {}) {
   return { status: res.status, data };
 }
 
+/* ---------- Catálogo: o que a API devolve é a fonte verdadeira ---------- */
+
+/** Produto da BD → objeto que as duas apps sabem desenhar. Campos ausentes ficam vazios
+    (o placeholder das vistas entra em ação); não se inventam dados locais aqui. */
+function normalizeProduct(p) {
+  const price = Number(p.price);
+  const photo = String(p.photo || p.image || '').trim();
+  const itemId = p.itemId ?? p.id;
+  const localItem = ITEMS.find((item) => item.id === itemId);
+  const localAllergens = Array.isArray(localItem?.allergens) ? localItem.allergens : [];
+  const productAllergens = Array.isArray(p.allergens) ? p.allergens : [];
+  return {
+    ...p,
+    id: itemId,
+    itemId,
+    name: p.name || 'Produto',
+    price: Number.isFinite(price) ? price : 0,
+    category: p.category || '',
+    periods: Array.isArray(p.periods) ? p.periods : [],
+    photo,
+    image: photo,
+    subtitle: p.subtitle || '',
+    description: p.description || '',
+    priceLabel: p.priceLabel || '',
+    meta: p.meta || '',
+    tag: p.tag || '',
+    tagStyle: p.tagStyle || '',
+    badges: Array.isArray(p.badges) ? p.badges : [],
+    /* Atualiza também caches/API antigos que devolvem [] apesar do catálogo local
+       já ter valores. Uma lista local vazia continua a significar sem alergénios. */
+    allergens: productAllergens.length ? productAllergens : localAllergens,
+    dietary: Array.isArray(p.dietary) ? p.dietary : [],
+  };
+}
+
+/** Só é chamado quando a resposta (ou a cache) traz `products`: uma lista vazia
+    também é válida e não deve fazer a app recorrer ao catálogo antigo. */
+function setProducts(products) {
+  window.BREAKPLUS_PRODUCTS = Array.isArray(products) ? products.map(normalizeProduct) : null;
+}
+
 /**
  * request(path, body?) → resposta JSON do servidor
- * actions({ post, withOrder }) → ações de escrita desta app (ficam no objeto devolvido)
+ * actions({ request, post, withOrder }) → ações de escrita desta app (ficam no objeto devolvido)
  * onConnection(ok, reason) → chamado a cada atualização (para mostrar erros de ligação)
  * cacheKey → opcional: guarda a última resposta em localStorage para abrir sem rede
  * socketAuth() → credenciais do Socket.IO ({ token }); sem isto, só polling
  */
-function createStore({ request, statePath, actions, onConnection = () => {}, cacheKey = null, socketAuth = null }) {
+function createStore({ request, statePath, actions, onConnection = () => {}, cacheKey = null, socketAuth = null, menuPath=null }) {
   const whenText = (ts) => {
     const d = new Date(ts), t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     return d.toDateString() === new Date().toDateString() ? `Hoje · ${t}` : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${t}`;
   };
-  const TX_LABEL = { topup: () => 'Carregamento de saldo', refund: (t) => `Reembolso · pedido #${t.ticket ?? t.order}`, order: (t) => `Pedido #${t.ticket ?? t.order}` };
+  const TX_LABEL = {
+    topup: () => 'Carregamento de saldo',
+    refund: (t) => `Reembolso · pedido #${t.ticket ?? t.order}`,
+    order: (t) => `Pedido #${t.ticket ?? t.order}`,
+    gift: (t) => `Café oferecido a ${t.giftName || 'um colega'}`,
+    gift_refund: () => 'Reembolso · café não levantado',
+  };
 
   // ticket: senha do dia (os pedidos antigos, sem senha, mostram o número sequencial)
   const normOrder = (o) => ({ ...o, ticket: o.ticket ?? o.number, when: whenText(o.createdAt), notifiedAt: o.notifiedAt || 0 });
-  const normWallet = (w) => ({ balance: w.balance, transactions: w.transactions.map((t) => ({ label: TX_LABEL[t.kind](t), when: whenText(t.createdAt), value: t.amount })) });
-  const emptyState = () => ({ stock: {}, paused: false, queueSize: 0, avgPrepSec: null, wallet: { balance: 0, transactions: [] }, orders: [] });
-  const hydrate = (r) => ({
-    ...r,
-    orders: Array.isArray(r.orders) ? r.orders.map(normOrder) : [],
-    wallet: r.wallet ? normWallet(r.wallet) : emptyState().wallet,
+  const normGift = (g) => ({ ...g, when: whenText(g.createdAt) });
+  const normWallet = (w) => ({ balance: w.balance, transactions: w.transactions.map((t) => ({
+    label: (TX_LABEL[t.kind] || (() => 'Movimento de saldo'))(t), when: whenText(t.createdAt), value: t.amount,
+  })) });
+  const emptyState = () => ({
+    stock: {}, paused: false, queueSize: 0, avgPrepSec: null,
+    products: [], wallet: { balance: 0, transactions: [] }, orders: [],
+    gifts: { received: [], sent: [] },
   });
+  const hydrate = (r) => {
+    if (Array.isArray(r.products)) setProducts(r.products);   // API/Atlas manda no catálogo
+    return {
+      ...r,
+      products: Array.isArray(r.products) ? r.products.map(normalizeProduct) : [],
+      orders: Array.isArray(r.orders) ? r.orders.map(normOrder) : [],
+      wallet: r.wallet ? normWallet(r.wallet) : emptyState().wallet,
+      gifts: {
+        received: Array.isArray(r.gifts?.received) ? r.gifts.received.map(normGift) : [],
+        sent: Array.isArray(r.gifts?.sent) ? r.gifts.sent.map(normGift) : [],
+      },
+    };
+  };
 
   /** Última resposta boa (para a app abrir com dados quando não há rede). */
   function readCache() {
@@ -71,21 +133,54 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
   const cached = readCache();
   let data = cached ? hydrate(cached) : emptyState();
   let signature = cached ? JSON.stringify(cached) : '';
+  let menuSignature = '';
   const subscribers = new Set();
   const LIVE = ['received', 'preparing', 'ready'];
   let started = false;
 
+  async function refreshMenu() {
+  if (!menuPath) return;
+
+  const menu = await request(menuPath);
+  if (!Array.isArray(menu)) return;
+
+  const nextMenuSignature = JSON.stringify(menu);
+  if (nextMenuSignature === menuSignature) return;
+
+  setMenuFromApi(menu);
+  menuSignature = nextMenuSignature;
+  subscribers.forEach((fn) => fn());
+}
   async function refresh() {
-    const r = await request(statePath);
-    onConnection(!!r.stock, r.reason);
-    if (!r.stock) return;                                   // erro de rede/sessão: mantém o que há
-    const sig = JSON.stringify(r);
-    if (sig === signature) return;
-    signature = sig;
-    data = hydrate(r);
-    writeCache(r);
-    subscribers.forEach((fn) => fn());
+  const [r, menu] = await Promise.all([
+    request(statePath),
+    menuPath ? request(menuPath) : Promise.resolve(null),
+  ]);
+
+  let menuChanged = false;
+  if (Array.isArray(menu)) {
+    const nextMenuSignature = JSON.stringify(menu);
+    if (nextMenuSignature !== menuSignature) {
+      setMenuFromApi(menu);
+      menuSignature = nextMenuSignature;
+      menuChanged = true;
+    }
   }
+
+  onConnection(!!r.stock, r.reason);
+  if (!r.stock) {
+    if (menuChanged) subscribers.forEach((fn) => fn());
+    return;
+  }
+
+  const sig = JSON.stringify(r);
+  if (sig === signature && !menuChanged) return;
+
+  signature = sig;
+  data = hydrate(r);
+  writeCache(r);
+  subscribers.forEach((fn) => fn());
+}
 
   /* Socket.IO: o cliente vem do próprio servidor da API. Se não carregar (sem rede), fica o polling. */
   let live = false;
@@ -127,13 +222,16 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
       await refresh();
       if (started) return;                     // um só temporizador e uma só ligação em tempo real
       started = true;
-      setInterval(() => { if (!live) refresh(); }, 2500);
+      setInterval(() => {
+  if (live) refreshMenu();
+  else refresh();
+}, 2500);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
       connectLive();
     },
     refresh,
 
     /* escrita (assíncrona: devolve o resultado do servidor) */
-    ...actions({ post, withOrder }),
+    ...actions({ request, post, withOrder }),
   };
 }

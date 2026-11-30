@@ -124,9 +124,37 @@ Em desenvolvimento local nada disto é preciso: continua a usar `js/config.js` c
 ## O que cada uma faz
 
 - **Alunos:** menu, carrinho, *pedir agora* ou *reservar* (só para o dia de hoje, até às **18:00**), saldo, cancelar reservas (até 30 min antes), avisos quando o pedido fica pronto. Depois das 18:00 já não há reservas nesse dia.
-- **Terminal:** fila de pedidos (avançar por botão ou barra), reservas por hora de levantamento, stock com +/−, anular pedidos (devolve o saldo e repõe o stock), pausar pedidos na hora.
+- **Terminal:** fila de pedidos (avançar por botão ou barra), reservas por hora de levantamento, stock com +/−, anular pedidos (devolve o saldo e repõe o stock), pausar pedidos na hora e **Resumo** do dia no cabeçalho.
 
 A interface usa transições suaves em botões, chips, cartões e painéis (entrada em cascata, brilho ao pairar, resposta ao toque). Com **movimento reduzido** ativo no sistema, as animações são desligadas automaticamente.
+
+## Reserva não levantada (regra oficial)
+
+Uma reserva paga com saldo não pode ficar `reserved` para sempre se o balcão não carregar em **Iniciar**. A regra, em `shared/data.js` (lida pelas duas apps e pelo servidor), é:
+
+| Momento | O que acontece |
+|---|---|
+| **10 min antes** da hora marcada (`autoQueueBeforeMin`) | A reserva entra sozinha na fila como `received`, com a ação `auto_queued` no histórico. O terminal mostra-a na fila sem recarregar. |
+| **À hora marcada** | Se continuar por preparar, o cartão fica vermelho no terminal com a identificação **“Atrasada · reembolso às HH:MM”**. |
+| **30 min depois** da hora (`noShowGraceMin`) | Se ainda estiver `reserved` ou `received` — ou seja, o balcão **não começou a preparar** — a reserva é cancelada automaticamente (`cancelledBy: "system"`, ação `no_show`): o valor é devolvido ao saldo do aluno, o stock é reposto, a hora fica livre e o aluno recebe um aviso push. |
+
+Se o balcão já carregou em **Preparar agora** (`preparing`, `ready` ou `done`), a reserva **nunca** é cancelada: ela está a ser tratada, mesmo que a hora marcada já tenha passado. O cancelamento é idempotente (nunca reembolsa duas vezes) e corre no arranque da API, uma vez por minuto e também quando as apps leem `/api/state`, `/api/slots` e `/api/terminal/state` (carga preguiçosa). Tudo é feito no servidor, sem depender de nenhuma app aberta.
+
+Teste de aceitação: `node --test --test-concurrency=1 server/test/reservations.test.js` (6 testes).
+
+## Resumo do dia (terminal)
+
+O botão **Resumo** no cabeçalho abre um painel por cima da fila, que continua a correr e a atualizar por trás. Fecha com **Fechar**, com `Esc` ou clicando no fundo. Permite escolher qualquer dia (`YYYY-MM-DD`, por omissão hoje em Lisboa) e mostra: pedidos do dia, faturação, cancelamentos, tempo médio de preparação, reservas pendentes, produtos mais vendidos e um gráfico de pedidos por hora.
+
+As contas são feitas na API, com agregações MongoDB em `Europe/Lisbon`; o terminal só desenha os números (sem nova dependência):
+
+```
+GET /api/terminal/summary?day=YYYY-MM-DD   →   { ok, day, orders, revenue, cancelled,
+                                                 avgPrepSec, pendingReservations,
+                                                 pendingReservationsValue, products[], byHour[24] }
+```
+
+Pedidos cancelados contam em `orders`/`cancelled`, mas não em `revenue` nem em `products`. O tempo médio de preparação vem de `queuedAt → readyAt` e as reservas pendentes contam pela hora de levantamento. Sem `day` usa-se hoje; um valor vazio/inválido devolve `400 bad_day`. A rota exige sessão de funcionária (`staff`), como as restantes rotas do terminal. Testes: `node --test --test-concurrency=1 server/test/terminal.test.js`.
 
 ## Fila com prioridade justa (terminal)
 
@@ -228,11 +256,23 @@ scripts/
   build-config.js     build da Vercel: copia o frontend para dist/ e gera os config.js
 vercel.json           build e pasta publicada na Vercel
 server/               API (ver server/README.md)
-images/               logótipo e fotos dos pratos (nomes em shared/data.js)
+  src/reservations.js   regra da reserva não levantada (fila automática + no-show)
+  src/summary.js        agregações do resumo diário do terminal
+images/               logótipo e fotos dos pratos (caminhos vêm da BD; shared/data.js só semeia/faz fallback)
 ProfilePictureUser/   fotografias de perfil (avatar dos utilizadores)
 ```
 
 Cada app cria a sua `Store` com `createStore()` (`shared/api.js`), injetando a forma de falar com o servidor
 (o aluno e a funcionária com o token de sessão) e as suas ações de escrita. As vistas só falam com `Store`.
+
+### Correr os testes
+
+```sh
+cd server && npm test                              # ou, na raiz:
+node --test --test-concurrency=1 server/test/*.test.js
+```
+
+Usa um MongoDB em memória, nunca a base de dados de `server/.env`. `--test-concurrency=1` evita que os
+testes com relógio simulado se influenciem entre si.
 
 Estados de um pedido: `reserved` → `received` → `preparing` → `ready` → `done` (ou `cancelled`).

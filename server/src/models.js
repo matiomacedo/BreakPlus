@@ -17,6 +17,14 @@ const Product = model('Product', new Schema({
   itemId: { type: Number, required: true, unique: true },  // id usado no front (ITEMS)
   name: String, price: Number, category: String, periods: [String], photo: String,
   stock: { type: Number, default: 0, min: 0 },
+  /* Informação de apresentação: passa a vir da BD como o resto. O arranque preenche
+     só os campos que faltam, sem sobrescrever nomes/preços/fotos configurados no Atlas. */
+  subtitle: String, description: String, priceLabel: String, meta: String,
+  tag: String, tagStyle: String,
+  complexity: Number, prepMin: Number,
+  badges: [{ _id: false, text: String, style: String }],
+  allergens: [String],
+  dietary: [String],
 }));
 
 const OrderSchema = new Schema({
@@ -32,19 +40,42 @@ const OrderSchema = new Schema({
   pickupAt: Number,                                         // hora de levantamento (ms), calculada no servidor (Lisboa)
   queuedAt: Number, readyAt: Number, doneAt: Number, cancelledAt: Number,   // carimbos (ms) usados no terminal
   notifiedAt: { type: Number, default: 0 },
-  cancelledBy: { type: String, enum: ['student', 'staff', null], default: null },
+  cancelledBy: { type: String, enum: ['student', 'staff', 'system', null], default: null },
   cancelledByName: { type: String, default: null },        // quem anulou (nome da funcionária ou do aluno)
+  giftCode: String, giftFrom: String, giftFromName: String, giftMessage: String,  // pedido de uma oferta (0 €)
   actions: [{ _id: false, action: String, by: String, at: Number }],   // o que o bar fez ao pedido e quem
 }, { timestamps: true });
 OrderSchema.index({ createdAt: -1 });                      // "Mais pedido" lê os pedidos dos últimos dias
+OrderSchema.index({ type: 1, status: 1, pickupAt: 1 });     // limpeza de reservas não levantadas
 const Order = model('Order', OrderSchema);
+
+/* Um café pago por um aluno e levantado por outro quando quiser.
+   O saldo sai na criação; o stock e a senha só são alocados no levantamento.
+   `status` usa compare-and-set (pending → claimed/refunded) para uma oferta
+   nunca ser levantada duas vezes, mesmo com pedidos em simultâneo. */
+const GiftSchema = new Schema({
+  code: { type: String, required: true, unique: true, index: true },
+  from: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  fromName: String,
+  to: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  toName: String,
+  toEmail: { type: String, required: true, lowercase: true, trim: true },
+  itemId: Number, productName: String, amount: Number,
+  message: { type: String, default: '' },
+  status: { type: String, enum: ['pending', 'claimed', 'refunded'], default: 'pending' },
+  expiresAt: { type: Number, required: true },             // ms; reembolso preguiçoso ao fim de GIFT.expireDays
+  claimedAt: Number, refundedAt: Number, order: Number,    // senha do pedido criado no levantamento
+}, { timestamps: true });
+GiftSchema.index({ status: 1, expiresAt: 1 });
+const Gift = model('Gift', GiftSchema);
 
 const Transaction = model('Transaction', new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', index: true },
-  kind: { type: String, enum: ['topup', 'order', 'refund'] },
+  kind: { type: String, enum: ['topup', 'order', 'refund', 'gift', 'gift_refund'] },
   amount: Number,                                           // + entra, − sai
   order: Number,
   ticket: Number,                                           // senha do pedido (para o texto do movimento)
+  gift: String, giftName: String,                           // código e nome da outra pessoa (movimentos de oferta)
 }, { timestamps: true }));
 
 // Subscrição Web Push de um dispositivo (uma por endpoint; a mesma conta pode ter várias)
@@ -66,5 +97,17 @@ const Setting = model('Setting', new Schema({
   ticketDay: String, lastTicket: { type: Number, default: 0 },
   vapidPublicKey: String, vapidPrivateKey: String,
 }));
+const RatingSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  productId: { type: Number, required: true },
+  stars: { type: Number, required: true, min: 1, max: 5 },
+  comment: { type: String, trim: true, maxlength: 200, default: '' },
+  commentHidden: { type: Boolean, default: false },
+  commentHiddenAt: Date,
+  commentHiddenBy: { type: String, default: '' },
+}, { timestamps: true });
 
-module.exports = { User, Product, Order, Transaction, PushSubscription, Setting, Slot };
+RatingSchema.index({ user: 1, productId: 1 }, { unique: true });
+const Rating = model('Rating', RatingSchema);
+
+module.exports = { User, Product, Order, Gift, Transaction, PushSubscription, Setting, Slot, Rating };

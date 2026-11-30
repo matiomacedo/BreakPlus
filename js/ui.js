@@ -85,7 +85,29 @@ function renderHeader() {
 function renderBarInfo() {
   const hours = `${BAR.open}–${BAR.close}`;
   $('#bar-name').textContent = BAR.name;
-  $('#bar-hours').textContent = isPaused() ? `Pedidos na hora em pausa · ${hours}` : `${BAR.status} · ${hours}`;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Lisbon',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+}).formatToParts(new Date());
+
+const hour = parts.find((p) => p.type === 'hour').value;
+const minute = parts.find((p) => p.type === 'minute').value;
+const current = toMinutes(`${hour}:${minute}`);
+const open = toMinutes(BAR.open);
+const close = toMinutes(BAR.close);
+const openNow = open <= close
+  ? current >= open && current < close
+  : current >= open || current < close;
+
+const status = isPaused()
+  ? `Pedidos na hora em pausa`
+  : openNow
+    ? 'Aberto agora'
+    : `Fechado · abre às ${BAR.open}`;
+
+$('#bar-hours').textContent = `${status} · ${hours}`;
   $('#bar-wait').textContent = 'Fila: ' + Store.waitText();
   $('#paused-note').hidden = !isPaused();
   document.querySelector('.cap .dot').classList.toggle('paused', isPaused());
@@ -167,6 +189,51 @@ function productImageHTML(item, stock) {
     </div>`;
 }
 
+function allergenInfoHTML(item, compact = false) {
+  const entries = (Array.isArray(item.allergens) ? item.allergens : [])
+    .map((id) => ALLERGENS.find((allergen) => allergen.id === id))
+    .filter(Boolean);
+
+  if (!entries.length) return '<p class="allergen-note">Sem alergénios</p>';
+
+  if (compact) {
+    const names = entries.map((allergen) =>
+      `<span aria-label="${escapeHtml(allergen.name)}">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}`
+    ).join(' · ');
+    return `<p class="allergen-note"><b>Contém:</b> ${names}</p>`;
+  }
+
+  return `
+    <div class="allergen-list">
+      <div class="cl">Alergénios</div>
+      <ul>${entries.map((allergen) => `
+        <li><span aria-hidden="true">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}</li>`).join('')}
+      </ul>
+    </div>`;
+}
+
+function ratingSummaryHTML(item) {
+  const count = Number(item.ratingCount) || 0;
+  const average = Number(item.ratingAverage) || 0;
+  return count
+    ? `<p class="rating-summary" aria-label="${average.toFixed(1)} em 5, ${count} avaliações"><span aria-hidden="true">★</span> ${average.toFixed(1)} · ${plural(count, 'avaliação', 'avaliações')}</p>`
+    : '<p class="rating-summary muted">Ainda sem avaliações</p>';
+}
+
+function ratingCommentsHTML(ratings) {
+  const comments = (Array.isArray(ratings) ? ratings : [])
+    .filter((rating) => typeof rating.comment === 'string' && rating.comment.trim());
+  if (!comments.length) return '<p class="rating-comments-empty">Ainda não há comentários.</p>';
+
+  return '<div class="rating-comments-list">' + comments.map((rating) => {
+    const date = new Date(rating.createdAt).toLocaleDateString('pt-PT');
+    return '<article class="rating-comment-card">' +
+      '<div><span class="rating-comment-stars" aria-label="' + rating.stars + ' em 5">' +
+      '★'.repeat(rating.stars) + '</span><small>' + escapeHtml(date) + '</small></div>' +
+      '<p>' + escapeHtml(rating.comment) + '</p></article>';
+  }).join('') + '</div>';
+}
+
 function productCardHTML(item, index, animate) {
   const stock = stockOf(item.id);
   return `
@@ -181,6 +248,8 @@ function productCardHTML(item, index, animate) {
           <div class="pr">${eur(item.price)}<small>${escapeHtml(item.priceLabel)}</small></div>
         </div>
         <p class="desc">${escapeHtml(item.description)}</p>
+        ${ratingSummaryHTML(item)}
+        ${allergenInfoHTML(item, true)}
         ${badgesHTML(item.badges)}
         <div class="acts">
           <button class="ghost" data-action="show-item" data-id="${escapeHtml(item.id)}">Detalhes</button>
@@ -227,15 +296,23 @@ function flashAdded(button) {
 function orderRowHTML(o) {
   const cancelled = o.status === 'cancelled';
   const when = o.type === 'reservation' ? `Reserva · ${pickupText(o)}` : o.when;
+  const ratedItems = o.status === 'done'
+    ? Object.keys(o.items || {}).map((id) => findItem(id)).filter(Boolean)
+    : [];
   return `
-    <div class="rw ${cancelled ? 'is-cancelled' : ''}">
-      <div><b>#${escapeHtml(o.ticket)} · ${escapeHtml(when)}</b><small>${escapeHtml(itemsSummary(o.items))}</small></div>
-      <div class="rw-end">
-        <b>${eur(o.total)}</b>
-        ${cancelled
-          ? '<span class="b">Cancelada</span>'
-          : `<button class="ghost" data-action="repeat-order" data-id="${escapeHtml(o.number)}">Repetir</button>`}
+    <div class="history-entry">
+      <div class="rw ${cancelled ? 'is-cancelled' : ''}">
+        <div><b>#${escapeHtml(o.ticket)} · ${escapeHtml(when)}</b><small>${escapeHtml(itemsSummary(o.items))}</small></div>
+        <div class="rw-end">
+          <b>${eur(o.total)}</b>
+          ${cancelled
+            ? '<span class="b">Cancelada</span>'
+            : `<button class="ghost" data-action="repeat-order" data-id="${escapeHtml(o.number)}">Repetir</button>`}
+        </div>
       </div>
+      ${ratedItems.length ? `<div class="rating-history">${ratedItems.map((item) => `
+        <button class="ghost" data-action="open-rating" data-id="${escapeHtml(item.id)}">Avaliar ${escapeHtml(item.name)}</button>`).join('')}
+      </div>` : ''}
     </div>`;
 }
 
@@ -350,6 +427,84 @@ function switchRowHTML(key, label, hint) {
     </div>`;
 }
 
+/** Cartões da aba Mais: ofertas por levantar (com ação) e ofertas já enviadas. */
+function giftCardsHTML() {
+  const received = receivedGifts();
+  const receivedHTML = received.length ? `
+    <div class="cl sec">Cafés que te ofereceram</div>
+    <div class="stack">${received.map((g) => `
+      <div class="card gift-card">
+        <div class="row">
+          <div>
+            <div class="cl">Recebido · ${escapeHtml(g.when)}</div>
+            <h3>Café oferecido por ${escapeHtml(g.fromName || 'um colega')}</h3>
+            ${g.message ? `<p class="gift-note">“${escapeHtml(g.message)}”</p>` : ''}
+          </div>
+          <span class="b v">Por levantar</span>
+        </div>
+        <button class="cta cta-full cta-spaced" data-action="claim-gift" data-code="${escapeHtml(g.code)}">Levantar café agora</button>
+      </div>`).join('')}</div>` : '';
+
+  const sent = sentGifts();
+  const sentHTML = sent.length ? `
+    <div class="cl sec">Cafés que ofereceste</div>
+    <div class="card">${sent.map((g) => `
+      <div class="mrow">
+        <div><b>Para ${escapeHtml(g.toName || g.toEmail)}</b><small>${escapeHtml(g.when)}${g.message ? ` · “${escapeHtml(g.message)}”` : ''}</small></div>
+        <span class="b ${g.status === 'pending' ? '' : 'v'}">${giftStatusText(g)}</span>
+      </div>`).join('')}</div>` : '';
+
+  return receivedHTML + sentHTML;
+}
+
+/** 1.º passo da oferta: email do colega. */
+function openGiftEmailSheet() {
+  const draft = state.gift;
+  openSheet(`
+    <h2>Oferecer um café</h2>
+    <p class="desc">Pagas ${eur(giftPrice())} do teu saldo. O colega recebe um aviso e levanta o café no bar quando quiser.</p>
+    <label class="gift-label" for="gift-email">Email do colega</label>
+    <input class="gift-field" id="gift-email" type="email" inputmode="email" autocomplete="off"
+           placeholder="nome@ipvc.pt" value="${escapeHtml(draft.email)}">
+    <p class="gift-err" id="gift-err" role="alert"></p>
+    <button class="cta cta-full" data-action="gift-lookup">Ver contacto</button>
+    ${closeButtonHTML('Cancelar', 'ghost cta-spaced')}`);
+  setTimeout(() => document.getElementById('gift-email')?.focus(), 320);
+}
+
+/** 2.º passo: confirmar quem recebe e escrever a mensagem. */
+function openGiftConfirmSheet() {
+  const c = state.gift.contact || {};
+  const avatar = avatarSrc(c.avatar);
+  openSheet(`
+    <h2>Confirmar oferta</h2>
+    <div class="gift-contact">
+      <span class="av" aria-hidden="true">${escapeHtml((c.name || '?')[0])}${avatar
+        ? `<img src="${escapeHtml(avatar)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
+        : ''}</span>
+      <div><b>${escapeHtml(c.name || '')}</b><small>${escapeHtml(c.email || '')}${c.role ? ` · ${escapeHtml(c.role)}` : ''}</small></div>
+    </div>
+    <label class="gift-label" for="gift-message">Mensagem (opcional)</label>
+    <textarea class="gift-field" id="gift-message" rows="3" maxlength="${GIFT.maxMessage}"
+              placeholder="Escreve algo simpático…">${escapeHtml(state.gift.message)}</textarea>
+    <p class="gift-err" id="gift-err" role="alert"></p>
+    <p class="gift-price">Total a pagar <b>${eur(giftPrice())}</b></p>
+    <div class="acts">
+      <button class="ghost" data-action="open-gift">Voltar</button>
+      <button class="cta" data-action="gift-send">Pagar e oferecer</button>
+    </div>`, { swap: true });
+}
+
+function openClaimSheet(gift) {
+  openSheet(`
+    <h2>Levantar café oferecido</h2>
+    <p class="desc">${escapeHtml(gift.fromName || 'Um colega')} ofereceu-te este café${gift.message ? ` com a mensagem “${escapeHtml(gift.message)}”` : ''}. Entra na fila do bar com senha, sem custo.</p>
+    <div class="acts">
+      <button class="ghost" data-action="close-sheet">Agora não</button>
+      <button class="cta" data-action="confirm-claim" data-code="${escapeHtml(gift.code)}">Levantar agora</button>
+    </div>`);
+}
+
 function renderMore() {
   const avatar = avatarSrc(ME.avatar);
   $('#view-more .body').innerHTML = `
@@ -359,6 +514,16 @@ function renderMore() {
         : ''}</span>
       <div><b>${escapeHtml(ME.customer)}</b><small>${escapeHtml(ME.role)} · IPVC ESTG</small></div>
     </div>
+
+    <div class="cl sec">Café para um colega</div>
+    <div class="card">
+      <button class="mrow gift-promo" data-action="open-gift">
+        <span class="mrow-ic"><svg class="ic"><use href="#i-gift"/></svg></span>
+        <div><b>Oferecer um café</b><small>Pagas ${eur(giftPrice())} e um colega levanta quando quiser</small></div>
+      </button>
+    </div>
+
+    ${giftCardsHTML()}
 
     <div class="cl sec">Preferências alimentares</div>
     <div class="card">
@@ -533,12 +698,16 @@ function renderSlots() {
 function syncCheckout() {
   const seg = $('#mode-seg');
   if (!seg) return;
+  if (!barIsOpenNow() && state.checkout.mode === 'now') {
+  state.checkout.mode = 'reserve';
+}
   const { mode, time } = state.checkout;
   const reserve = mode === 'reserve';
 
   seg.dataset.mode = mode;
   seg.querySelectorAll('button').forEach((b) => setChip(b, b.dataset.mode === mode));
-
+  seg.querySelector('[data-mode="now"]').disabled = !barIsOpenNow();
+  
   const box = $('#reserve-box');
   box.classList.toggle('open', reserve);
   box.inert = !reserve;
@@ -617,11 +786,58 @@ function refreshCartSheet() {
 /* ---------- Detalhes, senha, confirmação e cancelamento ---------- */
 
 function openItemSheet(item) {
+  if (!item) return;
   openSheet(`
     <h2>${escapeHtml(item.name)}</h2>
     <p class="desc">${escapeHtml(item.description)}</p>
+    ${ratingSummaryHTML(item)}
+    <section class="product-ratings">
+      <div class="cl">Opiniões dos alunos</div>
+      <div id="product-ratings" data-product-id="${escapeHtml(item.id)}">
+        <p class="rating-comments-empty">A carregar comentários…</p>
+      </div>
+    </section>
+    ${allergenInfoHTML(item)}
     ${badgesHTML(item.badges)}
     ${closeButtonHTML()}`);
+
+  Store.getProductRatings(item.id).then((result) => {
+    const target = document.getElementById('product-ratings');
+    if (!target || target.dataset.productId !== String(item.id)) return;
+    target.innerHTML = result.ok
+      ? ratingCommentsHTML(result.ratings)
+      : '<p class="rating-comments-empty">Não foi possível carregar os comentários.</p>';
+  }).catch(() => {
+    const target = document.getElementById('product-ratings');
+    if (target && target.dataset.productId === String(item.id)) {
+      target.innerHTML = '<p class="rating-comments-empty">Não foi possível carregar os comentários.</p>';
+    }
+  });
+}
+
+async function openRatingSheet(productId) {
+  const item = findItem(productId);
+  if (!item) return toast('Este prato já não está disponível');
+  const result = await Store.getProductRatings(item.id);
+  if (!result.ok) return toast('Não foi possível carregar a avaliação');
+
+  const existing = result.myRating;
+  state.ratingDraft = { productId: item.id, stars: existing?.stars || 0 };
+  openSheet(`
+    <h2>${existing ? 'Editar avaliação' : 'Avaliar prato'}</h2>
+    <p class="desc">${escapeHtml(item.name)}</p>
+    <div class="rating-picker" id="rating-stars" role="group" aria-label="Escolhe de 1 a 5 estrelas">
+      ${[1, 2, 3, 4, 5].map((stars) => `
+        <button type="button" class="rating-star ${stars <= state.ratingDraft.stars ? 'on' : ''}"
+                data-action="set-rating-stars" data-value="${stars}"
+                aria-label="${stars} ${stars === 1 ? 'estrela' : 'estrelas'}"
+                aria-pressed="${stars === state.ratingDraft.stars}">★</button>`).join('')}
+    </div>
+    <label class="rating-label" for="rating-comment">Comentário opcional</label>
+    <textarea class="rating-comment" id="rating-comment" maxlength="200" rows="3"
+              placeholder="O que achaste?">${escapeHtml(existing?.comment || '')}</textarea>
+    <button class="cta cta-full cta-spaced" data-action="submit-rating">${existing ? 'Guardar alterações' : 'Enviar avaliação'}</button>
+    ${closeButtonHTML('Cancelar', 'ghost cta-spaced')}`);
 }
 
 function openTicketSheet(number) {

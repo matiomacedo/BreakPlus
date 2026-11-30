@@ -14,6 +14,25 @@ const PREFS_BASE = 'bp_prefs_student';
 let prefsKey = PREFS_BASE;
 const DEFAULT_PREFS = { vegetarian: false, glutenFree: false, lactoseFree: false, notifications: true };
 
+function barIsOpenNow(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Lisbon',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const hour = parts.find((p) => p.type === 'hour').value;
+  const minute = parts.find((p) => p.type === 'minute').value;
+  const current = toMinutes(`${hour}:${minute}`);
+  const open = toMinutes(BAR.open);
+  const close = toMinutes(BAR.close);
+
+  return open <= close
+    ? current >= open && current < close
+    : current >= open || current < close;
+}
+
 function loadPrefs() {
   const prefs = { ...DEFAULT_PREFS };
   try {
@@ -24,6 +43,7 @@ function loadPrefs() {
   } catch { /* localStorage indisponível: usa os valores por omissão */ }
   return prefs;
 }
+
 
 function persistPrefs() {
   try { localStorage.setItem(prefsKey, JSON.stringify(state.prefs)); } catch { /* sem armazenamento */ }
@@ -46,10 +66,16 @@ const state = {
   // Carrinho: { [idDoPrato]: quantidade }
   cart: {},
 
+  // Rascunho da avaliação aberta no histórico
+  ratingDraft: { productId: null, stars: 0 },
+
   // Como vai ser o pedido: na hora ('now') ou reserva ('reserve') + dia/hora escolhidos
   checkout: { mode: 'now', day: null, time: null },
 
   topupAmount: 10,
+
+  // Rascunho da oferta de café (email → contacto confirmado → mensagem)
+  gift: { email: '', message: '', contact: null },
 
   // Preferências (ecrã "Mais"), persistidas em localStorage
   prefs: loadPrefs(),
@@ -62,23 +88,40 @@ const ME = { customer: 'Gonçalo Silva', role: 'Estudante', avatar: '' };
 
 const db = () => Store.get();
 const balance = () => db().wallet.balance;
-const stockOf = (id) => db().stock[id] ?? 0;
+const stockOf = (id) => findItem(id)?.stock ?? 0;
 const isPaused = () => db().paused;
 /** "Mais pedido": calculado no servidor a partir dos pedidos reais (vazio sem pedidos suficientes). */
 const isPopular = (id) => (db().popular || []).includes(id);
 
+/* ---------- Cafés oferecidos (issue #11) ---------- */
+
+const receivedGifts = () => (db().gifts?.received || []).filter((g) => g.status === 'pending');
+const sentGifts = () => db().gifts?.sent || [];
+/** Preço do café oferecido: o servidor envia o preço real da base de dados. */
+const giftPrice = () => db().giftPrice ?? findItem(GIFT.itemId)?.price ?? 0.8;
+const giftStatusText = (g) => ({ pending: 'Por levantar', claimed: 'Levantado', refunded: 'Reembolsado' }[g.status] || g.status);
+
 /* ---------- Menu e carrinho ---------- */
 
 function visibleItems() {
-  /* As preferências alimentares da app "Mais" filtram realmente o menu. */
-  const needs = Object.entries(state.prefs)
-    .filter(([key, on]) => on && ['vegetarian', 'glutenFree', 'lactoseFree'].includes(key))
-    .map(([key]) => key);
-  return ITEMS.filter((item) =>
-    (state.category === 'Todos' || item.category === state.category) &&
-    (state.period === 'Todos' || (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period))) &&
-    needs.every((need) => (item.dietary || []).includes(need))
-  );
+  /* A preferência vegetariana usa dietary; glúten e leite usam os alergénios. */
+  const allergenNeeds = [
+    state.prefs.glutenFree ? 'gluten' : null,
+    state.prefs.lactoseFree ? 'milk' : null,
+  ].filter(Boolean);
+
+  return allItems().filter((item) => {
+    const matchesCategory = state.category === 'Todos' || item.category === state.category;
+    const matchesPeriod = state.period === 'Todos' ||
+      (state.period === 'Destaques' ? isPopular(item.id) : item.periods.includes(state.period));
+    const matchesVegetarian = !state.prefs.vegetarian || (item.dietary || []).includes('vegetarian');
+    /* Uma lista ausente é desconhecida; não a tratamos como "sem alergénios". */
+    const matchesAllergens = !allergenNeeds.length || (
+      Array.isArray(item.allergens) && allergenNeeds.every((need) => !item.allergens.includes(need))
+    );
+
+    return matchesCategory && matchesPeriod && matchesVegetarian && matchesAllergens;
+  });
 }
 
 /** Filtros ativos (para o contador e o texto por baixo de "N produtos"). */
