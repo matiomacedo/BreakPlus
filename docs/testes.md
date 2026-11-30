@@ -87,5 +87,5 @@ O detalhe issue a issue (com evidência no código) está em `FEITO.MD`.
 - As **reservas são só para o dia de hoje** e a regra de não levantamento cancela apenas pedidos ainda `reserved` ou `received`; se o balcão já começou a preparar, não cancela.
 - **Não há testes automatizados de frontend.** Os testes Playwright eram opcionais na issue e não foram incluídos; o checklist acima é o artefacto de validação da Fase 3. A automação existente cobre a API (`node --test --test-concurrency=1 server/test/*.test.js`).
 - No iPhone, o Web Push com a app fechada exige instalar a PWA no ecrã principal (iOS 16.4+). Alterações no frontend precisam de **hard reload** por causa do service worker.
-- As fotos das três contas IPVC ainda não existem: o código aponta para `goncalo-rodrigues.png`, `tiago-jacome.png` e `matio-macedo.png` em `ProfilePictureUser/`. Até lá aparece a inicial do nome.
+- As fotos das três contas IPVC estão em `ProfilePictureUser/` como `goncalo-rodrigues.jpg`, `tiago-jacome.jpg` e `matio-macedo.jpg`; se o código ainda apontar para `.png`, aparece a inicial do nome até o caminho ser corrigido.
 - `dist/` é gerado no build da Vercel; alterações locais em `sw.js`/`config.js` só chegam ao deploy depois de recompilar.
