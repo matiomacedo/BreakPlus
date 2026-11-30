@@ -85,6 +85,7 @@ function productOut(p) {
   const prepMin = Number(p.prepMin);
   return {
     itemId: p.itemId,
+    active: p.active !== false,
     name: p.name || '',
     price: Number.isFinite(price) ? r2(price) : 0,
     category: p.category || '',
