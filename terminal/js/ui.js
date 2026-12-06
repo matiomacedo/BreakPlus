@@ -6,7 +6,7 @@
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-const TABS = ['orders', 'reservations', 'stock', 'ratings', 'products'];
+const TABS = ['orders', 'reservations', 'stock', 'ratings'];
 const STEPS = ['received', 'preparing', 'ready'];               // ordem na fila
 const STEP_LABEL = { received: 'Recebido', preparing: 'A preparar', ready: 'Pronto p/ entrega' };
 const LOW_STOCK = 5;                                             // "pouco stock" até esta quantidade
@@ -351,36 +351,56 @@ function stockState(qty) {
   return { key: 'ok', label: 'Em stock' };
 }
 
-function stockCardHTML(item) {
+function stockProductCardHTML(item, qty, state) {
   const src = imageUrl(item);
+  const inactive = item.active === false;
+  const desc = item.description ? String(item.description) : '';
+  const shortDesc = desc.length > 110 ? `${desc.slice(0, 110)}…` : desc;
   return `
-  <article class="stock" id="stock-${escapeHtml(item.id)}" data-id="${escapeHtml(item.id)}">
+  <article class="stock stock-product ${inactive ? 'is-inactive' : ''}" id="stock-${escapeHtml(item.id)}" data-id="${escapeHtml(item.id)}" data-state="${state.key}">
     <div class="stock-head">
       <div class="thumb">
         <span class="thumb-fallback">${icon('utensils')}</span>
         ${src ? `<img src="${escapeHtml(src)}" alt="" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
       </div>
-      <div class="stock-name"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.subtitle)}</small></div>
-      <span class="pill state" data-role="badge"></span>
+      <div class="stock-name">
+        <b>${escapeHtml(item.name)}</b>
+        <small>${escapeHtml(item.subtitle || item.category || '')}</small>
+      </div>
+      <div class="stock-badges">
+        <span class="pill state st-${state.key}" data-role="badge">${state.label}</span>
+        ${inactive ? '<span class="pill st-out">Desativado</span>' : ''}
+      </div>
     </div>
+    <div class="stock-meta-line">${inactive ? 'Fora do menu dos alunos.' : escapeHtml(shortDesc)}</div>
+    <div class="stock-meta price-line">${eur(item.price)}${item.category ? ` · ${escapeHtml(item.category)}` : ''}</div>
     <div class="stepper">
       <button class="step" data-act="stock-adjust" data-id="${escapeHtml(item.id)}" data-delta="-1" aria-label="Menos uma unidade">${icon('minus')}</button>
-      <div class="qty"><b data-role="qty"></b><small>unidades</small></div>
+      <div class="qty"><b data-role="qty">${qty}</b><small>unidades</small></div>
       <button class="step plus" data-act="stock-adjust" data-id="${escapeHtml(item.id)}" data-delta="1" aria-label="Mais uma unidade">${icon('plus')}</button>
     </div>
-    <button class="btn soft wide" data-act="stock-toggle" data-id="${escapeHtml(item.id)}" data-role="toggle"></button>
+    <button class="btn soft wide" data-act="stock-toggle" data-id="${escapeHtml(item.id)}" data-role="toggle">${qty === 0 ? `${icon('check-circle')}Reativar (+10)` : `${icon('ban')}Marcar como esgotado`}</button>
+    <div class="stock-actions-row">
+      <button class="btn soft" data-act="product-edit" data-id="${escapeHtml(item.id)}">Editar</button>
+      <button class="btn ${inactive ? 'soft' : 'soft-danger'}" data-act="product-active" data-id="${escapeHtml(item.id)}" data-active="${inactive ? 'true' : 'false'}">${inactive ? 'Ativar no menu' : 'Desativar'}</button>
+    </div>
   </article>`;
 }
 
 let lastStockSignature = '';
 
 function renderStock() {
-  const grid = $('#stock-grid');
-  const items = allItems();                 // produtos vêm da API (MongoDB), não do ficheiro local
-  const signature = JSON.stringify(items.map((i) => [i.id, i.name, i.subtitle, i.photo]));
+  const grid = $('#stock-products-grid');
+  if (!grid) return;
+  const items = allItems();
+  const signature = JSON.stringify(items.map((i) => [i.id, i.name, i.subtitle, i.photo, i.price, i.description, i.category, i.active]));
   if (!grid.children.length || signature !== lastStockSignature) {
-    grid.innerHTML = items.map(stockCardHTML).join('');
     lastStockSignature = signature;
+    const stock = Store.get().stock || {};
+    grid.innerHTML = items.map((item) => {
+      const qty = stock[item.id] ?? 0;
+      return stockProductCardHTML(item, qty, stockState(qty));
+    }).join('');
   }
 
   const stock = Store.get().stock || {};
@@ -391,14 +411,21 @@ function renderStock() {
     if (state.key === 'ok') ok++; else if (state.key === 'low') low++; else out++;
 
     const card = $('#stock-' + item.id);
+    if (!card) return;
     card.dataset.state = state.key;
-    card.querySelector('[data-role=qty]').textContent = qty;
+    card.classList.toggle('is-inactive', item.active === false);
+    const qtyEl = card.querySelector('[data-role=qty]');
+    if (qtyEl) qtyEl.textContent = qty;
     const badge = card.querySelector('[data-role=badge]');
-    badge.textContent = state.label;
-    badge.className = `pill state st-${state.key}`;
+    if (badge) {
+      badge.textContent = state.label;
+      badge.className = `pill state st-${state.key}`;
+    }
     const toggle = card.querySelector('[data-role=toggle]');
-    toggle.className = `btn wide ${qty === 0 ? 'ready' : 'soft'}`;
-    toggle.innerHTML = qty === 0 ? `${icon('check-circle')}Reativar (+10)` : `${icon('ban')}Marcar como esgotado`;
+    if (toggle) {
+      toggle.className = `btn soft wide ${qty === 0 ? 'ready' : 'soft'}`;
+      toggle.innerHTML = qty === 0 ? `${icon('check-circle')}Reativar (+10)` : `${icon('ban')}Marcar como esgotado`;
+    }
   });
 
   $('#stock-summary').innerHTML = `
@@ -443,20 +470,7 @@ function renderRatings() {
 }
 
 function renderProducts() {
-  const list = $('#products-list');
-  if (!list) return;
-  const products = Store.get().products || [];
-  list.innerHTML = products.length ? products.map((product) => {
-    const image = product.photo ? `<img src="${escapeHtml(imageUrl(product))}" alt="" loading="lazy">` : '<span>Sem foto</span>';
-    return `<article class="product-admin-card ${product.active === false ? 'inactive' : ''}">
-      <div class="product-admin-image">${image}</div>
-      <div class="product-admin-info"><div class="product-admin-name"><b>${escapeHtml(product.name)}</b><span>${product.active === false ? 'Desativado' : 'Ativo'}</span></div>
-        <p>${escapeHtml(product.category || 'Sem categoria')} · ${eur(product.price)}</p>
-        <small>${escapeHtml(product.description || 'Sem descrição')}</small></div>
-      <div class="product-admin-actions"><button class="btn soft" data-act="product-edit" data-id="${product.itemId}">Editar</button>
-        <button class="btn ${product.active === false ? 'soft' : 'soft-danger'}" data-act="product-active" data-id="${product.itemId}" data-active="${product.active === false}">${product.active === false ? 'Ativar' : 'Desativar'}</button></div>
-    </article>`;
-  }).join('') : emptyHTML('Ainda sem produtos', 'Cria o primeiro produto para o menu dos alunos.');
+  renderStock();
 }
 
 function openProductForm(productId = null) {
@@ -482,14 +496,21 @@ function openProductForm(productId = null) {
   const periods = PERIODS.filter((period) => !['Todos', 'Destaques'].includes(period));
   $('#product-periods').innerHTML = periods.map((period) => `<label><input type="checkbox" value="${escapeHtml(period)}" ${product?.periods?.includes(period) ? 'checked' : ''}>${escapeHtml(period)}</label>`).join('');
   $('#product-allergens').innerHTML = ALLERGENS.map((allergen) => `<label><input type="checkbox" value="${escapeHtml(allergen.id)}" ${product?.allergens?.includes(allergen.id) ? 'checked' : ''}>${escapeHtml(allergen.icon)} ${escapeHtml(allergen.name)}</label>`).join('');
-  $('#product-form-panel').hidden = false;
-  $('#product-add-button').hidden = true;
+  const modal = $('#product-modal');
+  if (modal) {
+    modal.hidden = false;
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+  }
   $('#product-name').focus();
 }
 
 function closeProductForm() {
-  $('#product-form-panel').hidden = true;
-  $('#product-add-button').hidden = false;
+  const modal = $('#product-modal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  modal.setAttribute('aria-hidden', 'true');
+  modal.hidden = true;
 }
 
 /* ==========================================================================
@@ -500,6 +521,7 @@ function showTab(name) {
   ui.tab = name;
   TABS.forEach((t) => { $('#view-' + t).hidden = t !== name; });
   $('#tabs').style.setProperty('--idx', TABS.indexOf(name));
+  document.body.classList.toggle('view-stock-active', name === 'stock');
   renderTopbar();
   const view = $('#view-' + name);
   view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
@@ -645,7 +667,7 @@ function render() {
   renderReservations();
   renderStock();
   if (ui.tab === 'ratings' && Store.ratingsLoaded()) renderRatings();
-  if (ui.tab === 'products') renderProducts();
+  if (ui.tab === 'stock') renderProducts();
 
   const orders = Store.get().orders;
   orders.forEach((o) => { ui.known.add(o.number); ui.lastStatus[o.number] = o.status; });

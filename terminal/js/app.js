@@ -160,8 +160,9 @@ document.addEventListener('click', (event) => {
     if (action) Promise.resolve(action(el.dataset, el)).catch(() => writeError());
     return;
   }
-  if (event.target.id === 'summary') hideSummary();    // clicar no fundo do painel
+  if (event.target.id === 'summary') hideSummary();
   else if (event.target.id === 'modal') closeConfirm();
+  else if (event.target.id === 'product-modal') closeProductForm();
 });
 
 document.addEventListener('submit', (event) => {
@@ -197,6 +198,8 @@ document.addEventListener('submit', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  const pm = $('#product-modal');
+  if (pm && pm.classList.contains('show')) { closeProductForm(); return; }
   if ($('#modal').classList.contains('show')) closeConfirm();
   else if (!$('#summary').hidden) hideSummary();
 });

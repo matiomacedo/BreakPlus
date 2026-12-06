@@ -185,8 +185,8 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
    alta, a faixa de pausa e o aviso descem na mesma medida (não se sobrepõem). */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
-  min-height: 78px; padding: 10px 24px;
+  display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap;
+  min-height: 64px; padding: 6px 18px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--brand) 12%, var(--card)), var(--glass) 42%, color-mix(in srgb, var(--gold) 8%, var(--glass)));
   border-bottom: 2px solid color-mix(in srgb, var(--brand) 22%, transparent);
@@ -222,9 +222,8 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .metric span { color: var(--mut); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .metric b { font-size: 22px; line-height: 26px; font-weight: 800; letter-spacing: -.02em; }
 
-/* Uma aba por separador: o indicador desliza exatamente da largura de uma aba.
-   Se acrescentares outra aba, atualiza só --tab-count. */
-.tabs { --tab-count: 5; position: relative; display: flex; padding: 6px; background: var(--track); border-radius: 24px; margin-left: auto; box-shadow: var(--shadow-sm); }
+/* Uma aba por separador: o indicador desliza exatamente da largura de uma aba. */
+.tabs { --tab-count: 4; position: relative; display: flex; flex-wrap: nowrap; gap: 0; padding: 6px; background: var(--track); border-radius: 24px; margin-left: auto; box-shadow: var(--shadow-sm); width: min(100%, 680px); }
 .tab-thumb {
   position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / var(--tab-count, 4));
   border-radius: 18px; background: var(--brand);
@@ -233,10 +232,12 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   transition: transform .55s var(--spring);
 }
 .tab {
-  position: relative; z-index: 1; flex: 1; min-width: 0; min-height: 52px; padding: 8px 16px;
-  display: flex; align-items: center; justify-content: center; gap: 9px;
-  border-radius: 18px; font-size: 15px; font-weight: 700; color: var(--mut); transition: color .3s var(--ease);
+  position: relative; z-index: 1; flex: 1 1 0; min-width: 0; min-height: 48px; padding: 8px 10px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 18px; font-size: 14px; font-weight: 700; color: var(--mut); transition: color .3s var(--ease);
+  white-space: nowrap;
 }
+.tab .ic { flex-shrink: 0; }
 .tab.on { color: var(--onb); }
 .badge {
   min-width: 26px; min-height: 26px; padding: 2px 8px; border-radius: 99px;
@@ -379,14 +380,20 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 
 /* 7. STOCK ---------------------------------------------------------------- */
 
-.stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 18px; }
+.stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
 .stock {
-  display: grid; gap: 16px; padding: 18px; background: var(--card-bg);
+  display: grid; gap: 14px; padding: 18px; background: var(--card-bg);
   border: 2px solid var(--bd); border-radius: 24px; box-shadow: var(--shadow-md);
   transition: border-color .4s var(--ease), opacity .4s var(--ease);
 }
 .stock[data-state="out"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .stock[data-state="low"] { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.stock.is-inactive { opacity: .72; }
+.stock-badges { grid-column: 2; justify-self: start; display: flex; flex-wrap: wrap; gap: 6px; }
+.stock-meta-line { color: var(--mut); font-size: 14px; line-height: 20px; min-height: 20px; }
+.stock-meta.price-line { color: var(--brand); font-weight: 800; font-size: 15px; }
+.stock-actions-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stock-actions-row .btn { min-height: 44px; font-size: 14px; padding: 8px 10px; }
 .rating-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 18px; }
 .rating-card { display: grid; gap: 12px; padding: 18px; background: var(--card); border: 1px solid var(--bd); border-radius: 24px; box-shadow: var(--shadow-sm); }
 .rating-card.comment-hidden { border-color: color-mix(in srgb, var(--danger) 35%, var(--bd)); }
@@ -399,8 +406,10 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .rating-card .btn { justify-self: start; }
 
 .product-form-panel { display: grid; gap: 18px; }
-.product-form-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.product-form-title h2 { font-size: 20px; }
+/* 12. PRODUTOS (modal) --------------------------------------------------- */
+#product-modal.modal .modal-card.product-modal-card { width: min(1400px, calc(100vw - 24px)) !important; max-width: min(1400px, calc(100vw - 24px)) !important; max-height: min(92dvh, 980px); overflow: auto; padding: 24px 28px; }
+.product-form-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.product-form-title h2 { margin: 0; font-size: 20px; }
 .product-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .product-form > label { display: grid; align-content: start; gap: 6px; color: var(--mut); font-size: 14px; font-weight: 700; }
 .product-form input:not([type="checkbox"]), .product-form select, .product-form textarea {
@@ -414,7 +423,7 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .product-checks { display: flex; flex-wrap: wrap; gap: 8px; }
 .product-checks label { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 99px; background: var(--chip); color: var(--ink); font-size: 14px; }
 .product-checks input { accent-color: var(--brand); }
-.product-form-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.product-form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .product-admin-grid { display: grid; gap: 12px; }
 .product-admin-card { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px; background: var(--card); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
 .product-admin-card.inactive { opacity: .7; }
@@ -568,12 +577,12 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   .actions { margin-left: auto; }
 }
 @media (max-width: 900px) {
-  .topbar { padding: 10px 16px; gap: 12px; }
+  .topbar { padding: 6px 12px; gap: 8px 10px; }
   .tabs { order: 3; width: 100%; }
   .tab { min-width: 0; }
   .actions { margin-left: auto; }
   .pause-strip { top: 0; position: static; }
-  .main { padding: 16px; }
+  .main { padding: 12px 14px; }
   .resv { grid-template-columns: 1fr; }
   .resv .buttons.col { flex-direction: row; min-width: 0; }
   .resv .buttons.col .btn { flex: 1; }
@@ -587,13 +596,17 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   .product-form { grid-template-columns: 1fr; }
   .product-form-wide { grid-column: auto; }
 }
+@media (max-width: 1100px) {
+  .tabs { width: 100%; margin-left: 0; }
+  .tab { font-size: 13px; padding: 8px 6px; }
+}
 @media (max-width: 560px) {
   .summary { padding: 10px; }
   .summary-sheet { padding: 18px; max-height: calc(100dvh - 20px); }
   .summary-tools { align-items: stretch; width: 100%; }
   .summary-tools .btn { flex: 1; }
   .tab-label { display: none; }
-  .tab { padding: 8px; gap: 6px; }
+  .tab { padding: 8px 4px; gap: 4px; }
   .badge { min-width: 22px; padding: 2px 6px; font-size: 13px; }
   .btn.big { padding: 0 18px; }
   .controls .buttons { flex-wrap: wrap; }
@@ -607,3 +620,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .thumb img { opacity: 1; }
 }
+
+/* FAB novo produto (so Stock) */
+.fab-add-product{position:fixed;right:clamp(14px,2.2vw,24px);bottom:calc(clamp(14px,2.2vw,24px) + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:999px;border:0;background:var(--accent,var(--brand));color:var(--onb);display:none;align-items:center;justify-content:center;box-shadow:0 10px 26px rgba(0,0,0,.22);z-index:40;cursor:pointer}.fab-add-product .ic{width:26px;height:26px}body.view-stock-active .fab-add-product{display:flex}.fab-add-product:active{transform:scale(.98)}.fab-add-product:focus-visible{outline:3px solid color-mix(in srgb,var(--accent,var(--brand)) 55%,white);outline-offset:2px}
