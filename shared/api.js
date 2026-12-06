@@ -18,12 +18,13 @@ const API_URL = (window.BREAKPLUS_CONFIG || {}).apiUrl || `${location.protocol}/
 /** fetch JSON à API. Sem rede → { status: 0, data: { ok: false, reason: 'network' } }. */
 async function requestJson(path, { body, headers = {}, method } = {}) {
   let res;
+  const rawBody = typeof Blob !== 'undefined' && body instanceof Blob;
   try {
     res = await fetch(API_URL + path, {
       method: method || (body === undefined ? 'GET' : 'POST'),
       cache: 'no-store',                       // sessão e dados nunca vêm da cache HTTP
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(rawBody ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      body: body === undefined ? undefined : (rawBody ? body : JSON.stringify(body)),
     });
   } catch { return { status: 0, data: { ok: false, reason: 'network' } }; }
   const data = await res.json().catch(() => ({ ok: false, reason: 'server' }));

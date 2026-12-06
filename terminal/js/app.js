@@ -178,6 +178,12 @@ document.addEventListener('submit', (event) => {
       periods: $$('#product-periods input:checked').map((input) => input.value),
       allergens: $$('#product-allergens input:checked').map((input) => input.value),
     };
+    const photoFile = $('#product-photo-file').files[0];
+    if (photoFile) {
+      const uploaded = await Store.uploadProductPhoto(photoFile, payload.name);
+      if (writeFailed(uploaded)) return writeError();
+      payload.photo = uploaded.photo;
+    }
     const result = productId
       ? await Store.updateProduct(+productId, payload)
       : await Store.createProduct(payload);

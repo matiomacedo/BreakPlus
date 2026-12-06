@@ -24,6 +24,10 @@ const Store = createStore({
     createProduct: (product) => post('/products', product),
     updateProduct: (id, product) => put(`/products/${id}`, product),
     setProductActive: (id, active) => put(`/products/${id}/active`, { active }),
+    uploadProductPhoto: (file, productName) => Auth.api('/api/terminal/products/photo', file, 'POST', {
+      'Content-Type': file.type,
+      'X-Product-Name': productName,
+    }),
     getRatings: () => ratingCache,
     loadRatings: async () => {
       const result = await request('/ratings');

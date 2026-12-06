@@ -479,6 +479,7 @@ function openProductForm(productId = null) {
   $('#product-name').value = product?.name || '';
   $('#product-price').value = product ? Number(product.price).toFixed(2) : '';
   $('#product-description').value = product?.description || '';
+  $('#product-photo-file').value = '';
 
   const categories = [...new Set([...CATEGORIES.filter((item) => item !== 'Todos'), ...Store.get().products.map((item) => item.category).filter(Boolean)])];
   $('#product-category').innerHTML = '<option value="">Sem categoria</option>' + categories.map((category) =>
