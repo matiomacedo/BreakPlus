@@ -1,6 +1,6 @@
 # Testes manuais e guia para avaliadores (Fase 3)
 
-Este ficheiro reúne **credenciais e instruções de teste**, um **percurso curto**, o **checklist manual** e as **limitações conhecidas**. A API tem 132 testes automáticos (`server/test/`); as duas apps frontend não têm suíte automatizada, por isso a validação da interface é manual.
+Este ficheiro reúne **credenciais e instruções de teste**, um **percurso curto**, o **checklist manual** e as **limitações conhecidas**. A API tem 134 testes automáticos (`server/test/`); as duas apps frontend não têm suíte automatizada, por isso a validação da interface é manual.
 
 ## Credenciais e instruções de teste
 
