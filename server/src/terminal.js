@@ -1,6 +1,9 @@
 /* Rotas do terminal do bar (montadas em /api/terminal). Exigem sessão de uma funcionária
    (papel "staff", mesmo login em 2 passos da app). Cada ação fica registada com o nome dela. */
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
 const { Product, Order, Rating } = require('./models');
 const { fail, wrap } = require('./http');
 const { productOut } = require('./catalogue');
@@ -10,8 +13,46 @@ const { staffAuth } = require('./auth');
 const realtime = require('./realtime');
 const { daySummary } = require('./summary');
 const { sweepReservations } = require('./reservations');
+const { PRODUCT_IMAGES_DIR } = require('./product-images');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
+const PRODUCT_ALLERGENS = new Set([
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'nuts',
+  'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+]);
+
+function productValues(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail('product');
+  if (typeof body.name !== 'string' || !body.name.trim()) throw fail('product_name');
+  const price = Number(body.price);
+  if (!Number.isFinite(price) || price <= 0) throw fail('product_price');
+  const roundedPrice = Math.round(price * 100) / 100;
+  if (roundedPrice <= 0) throw fail('product_price');
+
+  const text = (key, max) => {
+    const value = body[key] === undefined ? '' : body[key];
+    if (typeof value !== 'string' || value.length > max) throw fail(`product_${key}`);
+    return value.trim();
+  };
+  const list = (key, allowed = null) => {
+    const value = body[key] === undefined ? [] : body[key];
+    if (!Array.isArray(value) || value.length > 20 || value.some((entry) =>
+      typeof entry !== 'string' || !entry.trim() || entry.length > 40 || (allowed && !allowed.has(entry)))) {
+      throw fail(`product_${key}`);
+    }
+    return [...new Set(value.map((entry) => entry.trim()))];
+  };
+  const photo = text('photo', 2048);
+  return {
+    name: body.name.trim().slice(0, 100),
+    description: text('description', 1000),
+    price: roundedPrice,
+    category: text('category', 80),
+    periods: list('periods'),
+    allergens: list('allergens', PRODUCT_ALLERGENS),
+    photo,
+  };
+}
 
 /** Pedido para o terminal: sem o id do utilizador; nome/função vêm da conta atual (com fallback histórico). */
 const terminalOrder = (o) => {
@@ -26,6 +67,68 @@ function terminalRouter() {
   const r = express.Router();
 
   r.use(staffAuth);
+
+  r.post('/products/photo', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), wrap(async (req, res) => {
+    const name = req.get('x-product-name');
+    if (typeof name !== 'string' || !name.trim()) throw fail('product_name');
+    const mime = req.get('content-type');
+    const formats = {
+      'image/jpeg': { ext: 'jpg', valid: (data) => data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff },
+      'image/png': { ext: 'png', valid: (data) => data.length >= 8 && data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) },
+      'image/webp': { ext: 'webp', valid: (data) => data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP' },
+    };
+    const format = formats[mime];
+    if (!format || !Buffer.isBuffer(req.body) || !format.valid(req.body)) throw fail('product_photo');
+
+    const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'produto';
+    const filename = `${slug}.${format.ext}`;
+    await fs.promises.mkdir(PRODUCT_IMAGES_DIR, { recursive: true });
+    const target = path.join(PRODUCT_IMAGES_DIR, filename);
+    const temporary = path.join(PRODUCT_IMAGES_DIR, `.${filename}.${randomUUID()}.tmp`);
+    await fs.promises.writeFile(temporary, req.body, { flag: 'wx' });
+    await fs.promises.rename(temporary, target);
+    res.json({ ok: true, photo: `/api/product-images/${filename}` });
+  }));
+
+  // Produtos desativados ficam guardados para preservar os pedidos antigos.
+  r.post('/products', wrap(async (req, res) => {
+    const values = productValues(req.body);
+    const last = await Product.findOne().sort({ itemId: -1 }).select('itemId').lean();
+    const itemId = (last?.itemId || 0) + 1;
+    let product;
+    try {
+      product = await Product.create({ itemId, active: true, stock: 20, ...values });
+    } catch (error) {
+      if (error.code === 11000) throw fail('product_conflict', {}, 409);
+      throw error;
+    }
+    realtime.barChanged('products');
+    res.status(201).json({ ok: true, product: productOut(product) });
+  }));
+
+  r.put('/products/:id', wrap(async (req, res) => {
+    const itemId = toInt(req.params.id);
+    if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
+    const product = await Product.findOneAndUpdate(
+      { itemId }, { $set: productValues(req.body) }, { new: true, runValidators: true },
+    );
+    if (!product) throw fail('not_found', {}, 404);
+    realtime.barChanged('products');
+    res.json({ ok: true, product: productOut(product) });
+  }));
+
+  r.put('/products/:id/active', wrap(async (req, res) => {
+    const itemId = toInt(req.params.id);
+    if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
+    if (typeof req.body.active !== 'boolean') throw fail('product_active');
+    const product = await Product.findOneAndUpdate(
+      { itemId }, { $set: { active: req.body.active } }, { new: true, runValidators: true },
+    );
+    if (!product) throw fail('not_found', {}, 404);
+    realtime.barChanged('products');
+    res.json({ ok: true, product: productOut(product) });
+  }));
 
   r.get('/menu', wrap(async (_req, res) => {
     const products = await Product.find().sort('itemId');

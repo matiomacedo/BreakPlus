@@ -16,14 +16,15 @@
 const API_URL = (window.BREAKPLUS_CONFIG || {}).apiUrl || `${location.protocol}//${location.hostname}:3000`;
 
 /** fetch JSON à API. Sem rede → { status: 0, data: { ok: false, reason: 'network' } }. */
-async function requestJson(path, { body, headers = {} } = {}) {
+async function requestJson(path, { body, headers = {}, method } = {}) {
   let res;
+  const rawBody = typeof Blob !== 'undefined' && body instanceof Blob;
   try {
     res = await fetch(API_URL + path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: method || (body === undefined ? 'GET' : 'POST'),
       cache: 'no-store',                       // sessão e dados nunca vêm da cache HTTP
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(rawBody ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      body: body === undefined ? undefined : (rawBody ? body : JSON.stringify(body)),
     });
   } catch { return { status: 0, data: { ok: false, reason: 'network' } }; }
   const data = await res.json().catch(() => ({ ok: false, reason: 'server' }));
@@ -203,6 +204,7 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
   }
 
   const post = async (path, body) => { const r = await request(path, body); await refresh(); return r; };
+  const put = async (path, body) => { const r = await request(path, body, 'PUT'); await refresh(); return r; };
   const withOrder = (r) => (r.order ? { ...r, order: normOrder(r.order) } : r);
 
   return {
@@ -236,6 +238,6 @@ function createStore({ request, statePath, actions, onConnection = () => {}, cac
     refresh,
 
     /* escrita (assíncrona: devolve o resultado do servidor) */
-    ...actions({ request, post, withOrder }),
+    ...actions({ request, post, put, withOrder }),
   };
 }

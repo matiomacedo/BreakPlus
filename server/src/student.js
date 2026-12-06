@@ -227,6 +227,8 @@ function studentRouter() {
   }));
 
   r.get('/menu', studentAuth, wrap(async (_req, res) => {
+    // Mantém também os inativos no catálogo da app para resolver os nomes no histórico;
+    // visibleItems filtra active=false para a lista que o aluno pode pedir.
     const products = await Product.find().sort('itemId');
     const summaries = await ratingSummaries(products.map((product) => product.itemId));
     res.json(products.map((product) => productWithRatingSummary(product, summaries)));
@@ -308,7 +310,7 @@ function studentRouter() {
       if (reservation) await takeSlot(pickupKey, pickupTime, session);
       let total = 0;
       for (const [id, qty] of Object.entries(items)) {
-        const p = await Product.findOneAndUpdate({ itemId: +id, stock: { $gte: qty } }, { $inc: { stock: -qty } }, { session, new: true });
+        const p = await Product.findOneAndUpdate({ itemId: +id, active: { $ne: false }, stock: { $gte: qty } }, { $inc: { stock: -qty } }, { session, new: true });
         if (!p) throw fail('stock', { itemId: +id }, 409);
         total += p.price * qty;
       }

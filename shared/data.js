@@ -200,6 +200,10 @@ const ASSET_BASE = document.documentElement.dataset.base || '';
 function imageUrl(item) {
   const src = String(item?.photo || item?.image || '').trim();
   if (!src) return '';
+  if (src.startsWith('/api/product-images/')) {
+    const apiBase = (window.BREAKPLUS_CONFIG || {}).apiUrl || `${location.protocol}//${location.hostname}:3000`;
+    return apiBase + src;
+  }
   // URLs completas, caminhos absolutos e data URIs não levam a pasta de assets.
   if (/^(?:[a-z]+:)?\/\//i.test(src) || src.startsWith('/') || src.startsWith('data:')) return src;
   return ASSET_BASE + src;
