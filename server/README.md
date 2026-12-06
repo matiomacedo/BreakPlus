@@ -12,6 +12,7 @@ API Express + Mongoose para a app dos alunos (`/api/*`) e para o terminal do bar
 3. `npm install && npm run seed && npm run dev`
    - ⚠️ `npm run seed` **apaga** todas as coleções da base de dados indicada em `MONGODB_URI`.
    - `npm run create-staff` só acrescenta a conta do terminal (`bar@demo.pt` / `demo1234` / PIN `9999`, ou `-- <email> <nome> <password> <pin>`), sem apagar nada.
+   - `npm run users:create` cria/atualiza as três contas IPVC de teste sem apagar saldos nem pedidos (credenciais em `docs/testes.md`).
 4. Testar: `curl localhost:3000/api/version`. O terminal usa o login de uma conta com o papel `staff` (o seed cria `bar@demo.pt` / `demo1234` / PIN `9999`).
 
 5. Atualizar/Adicionar Produtos: Para atualizar ou adicionar produtos a partir de shared/data.js sem apagar pedidos, utilizadores ou outras coleções, executa npm run products:update na pasta server. O stock dos produtos existentes é preservado; produtos novos começam com stock 20, salvo se shared/data.js definir outro valor.
@@ -28,8 +29,8 @@ Os pedidos e os cancelamentos mexem no stock, no saldo e no histórico numa **tr
 
 | Quem | Rotas | Proteção |
 |---|---|---|
-| Alunos/docentes | `POST /api/auth/login`, `POST /api/auth/pin`, `GET /api/auth/me`, `GET /api/state`, `POST /api/orders`, `POST /api/orders/:id/cancel`, `GET /api/slots`, `POST /api/wallet/topup`, `GET /api/menu`, `GET /api/orders/mine` | token de sessão (password + PIN) de um aluno/docente; `GET /api/auth/me` aceita qualquer papel |
-| Terminal | `GET /api/terminal/state`, `GET /api/terminal/summary?day=YYYY-MM-DD`, `POST /api/terminal/orders/:id/status`, `.../notify`, `.../cancel`, `POST /api/terminal/stock/:id`, `POST /api/terminal/paused` | token de sessão de uma conta `staff` (outro papel → 403) |
+| Alunos/docentes | `POST /api/auth/login`, `POST /api/auth/pin`, `GET /api/auth/me`, `GET /api/state`, `POST /api/orders`, `POST /api/orders/:id/cancel`, `GET /api/slots`, `POST /api/wallet/topup`, `GET /api/menu`, `GET /api/orders/mine`, `POST /api/ratings`, `GET /api/products/:id/ratings` | token de sessão (password + PIN) de um aluno/docente; `GET /api/auth/me` aceita qualquer papel |
+| Terminal | `GET /api/terminal/state`, `GET /api/terminal/summary?day=YYYY-MM-DD`, `POST /api/terminal/orders/:id/status`, `.../notify`, `.../cancel`, `POST /api/terminal/stock/:id`, `POST /api/terminal/paused`, `GET /api/terminal/ratings`, `POST /api/terminal/ratings/:id/visibility` | token de sessão de uma conta `staff` (outro papel → 403) |
 | Tempo real | Socket.IO em `/socket.io/`: evento `changed` `{ type }` depois de cada escrita (a app volta a pedir o seu `/state`). Sala por aluno (só os seus pedidos/saldo) e sala do terminal (todos) | `auth: { token }` (sessão completa; contas `staff` entram na sala do terminal). Pedidos: `order` ao dono e ao terminal, `queue` (sem dados) aos outros |
 
 `:id` é o identificador único do pedido (`_id`). A senha mostrada ao aluno e no balcão (`ticket`) recomeça em 1 todos os dias (Europe/Lisbon), por isso repete-se entre dias e nunca é usada nas rotas.
@@ -37,6 +38,24 @@ Os pedidos e os cancelamentos mexem no stock, no saldo e no histórico numa **tr
 `/api/terminal/summary` devolve as contas do dia em Lisboa (`orders`, `revenue`, `cancelled`, `avgPrepSec`,
 `pendingReservations`, `pendingReservationsValue`, `products`, `byHour`), calculadas com agregações em
 `src/summary.js`. O parâmetro `day` é `YYYY-MM-DD`; omitido usa hoje, inválido devolve `400 bad_day`.
+
+### Menu, horário e avaliações
+
+`GET /api/menu` (alunos) e `GET /api/terminal/menu` (balcão) são a fonte verdadeira de `name`, `price`,
+`stock`, `allergens`, `ratingAverage` e `ratingCount`; as duas apps leem daqui, não do `ITEMS` local.
+`npm run products:update` atualiza/cria esses produtos na BD a partir de `shared/data.js` sem apagar
+contas, pedidos nem stock (o `npm run seed`, sim, apaga tudo).
+
+`POST /api/orders` com `type: "now"` só é aceite entre `BAR.open` e `BAR.close` (Europe/Lisboa);
+fora do horário devolve `400 closed`. Reservas não são afetadas por essa regra.
+
+`POST /api/ratings` aceita `{ productId, stars, comment }` (1–5 estrelas, comentário opcional) de quem
+tem um pedido `done` com esse produto; sem ele devolve `403 rating_forbidden`. Uma segunda avaliação
+do mesmo aluno/produto **atualiza** a anterior (`findOneAndUpdate` com `upsert`).
+`GET /api/products/:id/ratings` devolve `{ average, count, ratings, myRating }`, sem os comentários
+ocultos (a média continua a incluí-los). No terminal, `GET /api/terminal/ratings` lista todas com o
+nome do produto e do aluno, e `POST /api/terminal/ratings/:id/visibility` com `{ hidden: boolean }`
+esconde/mostra o comentário, ficando registado quem o fez e quando.
 
 ### Reservas não levantadas
 
@@ -63,6 +82,8 @@ src/auth.js       hashes, tokens e middleware de sessão
 src/db.js         transações e verificação do replica set
 src/shared-data.js  lê shared/data.js (semente dos produtos e regras das reservas)
 src/catalogue.js  completa a BD no arranque e envia os produtos ao aluno/terminal
+src/update-products.js  atualiza/cria produtos a partir de shared/data.js (npm run products:update)
+src/create-users.js  cria/atualiza as 3 contas IPVC sem apagar dados (npm run users:create)
 src/models.js, src/seed.js
 ```
 
@@ -77,5 +98,8 @@ Na raiz do projeto, para correr tudo de uma vez (sem paralelismo, porque alguns 
 node --test --test-concurrency=1 server/test/*.test.js
 ```
 
-Ficheiros de teste: `student.test.js`, `terminal.test.js` (inclui o `/summary`), `reservations.test.js`
-(regra da reserva não levantada), `gift.test.js`, `queue.test.js` e os restantes módulos.
+Ficheiros de teste (132 no total): `student.test.js` (menu da BD, `closed`, ratings: 403 e segunda
+avaliação), `terminal.test.js` (`/summary` e moderação das avaliações), `reservations.test.js` (fila
+automática e reembolso), `realtime.test.js`, `server.test.js`, `gift.test.js`, `queue.test.js` e os
+restantes módulos. O relógio é fixado às 10:00 de Lisboa nos testes que dependem do horário.
+Para testar as apps à mão, ver `docs/testes.md` na raiz.

@@ -4,11 +4,13 @@ const assert = require('node:assert/strict');
 const { startServer, stopServer, resetData, call, login, terminal, staff } = require('./helpers');
 
 const { Product, Rating, User, Order } = require('../src/models');
-const { lisbonDateKey, lisbonEpoch } = require('../src/time');
+const { clock, lisbonDateKey, lisbonEpoch } = require('../src/time');
 
+const realNow = clock.now;
 before(startServer);
-after(stopServer);
-beforeEach(resetData);
+after(async () => { clock.now = realNow; await stopServer(); });
+// Pedidos "now" só são aceites dentro do horário: fixa o servidor às 10:00 de Lisboa.
+beforeEach(async () => { clock.now = () => lisbonEpoch(lisbonDateKey(realNow()), '10:00'); await resetData(); });
 
 const placeNow = async (token, items = { 1: 2 }) =>
   (await call('/api/orders', { token, body: { type: 'now', items } })).body.order;
@@ -70,6 +72,7 @@ test('a sessão de uma funcionária não serve para as rotas da app dos alunos (
 test('o terminal mostra os produtos que vêm da BD, incluindo a foto do café', async () => {
   await Product.updateOne({ itemId: 1 }, { $set: {
     name: 'Tosta da casa', photo: 'images/custom.png', subtitle: 'Especial da casa',
+    allergens: ['gluten', 'milk'],
   } });
   await Product.create({ itemId: 7, name: 'Café', price: 0.7, photo: 'images/cafe.png', stock: 20 });
 
@@ -82,6 +85,14 @@ test('o terminal mostra os produtos que vêm da BD, incluindo a foto do café', 
   );
   assert.deepEqual([coffee.name, coffee.price, coffee.photo], ['Café', 0.7, 'images/cafe.png']);
   assert.equal(coffee._id, undefined);
+
+  const menu = await terminal('/menu');
+  const menuTosta = menu.body.find((p) => p.itemId === 1);
+  assert.equal(menu.status, 200);
+  assert.deepEqual(
+    [menuTosta.name, menuTosta.price, menuTosta.photo, menuTosta.allergens.length, menuTosta._id],
+    ['Tosta da casa', 2.2, 'images/custom.png', 2, undefined],
+  );
 });
 
 test('o terminal cria e edita produtos com validação do nome e do preço', async () => {

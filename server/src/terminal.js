@@ -131,7 +131,8 @@ function terminalRouter() {
   }));
 
   r.get('/menu', wrap(async (_req, res) => {
-    res.json(await Product.find().sort('itemId'));
+    const products = await Product.find().sort('itemId');
+    res.json(products.map(productOut));   // mesmo formato do /api/menu, sem _id
   }));
 
   // Estado do bar: todos os pedidos, stock, pausa e fila (sem carteiras nem dados de utilizadores)

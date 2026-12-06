@@ -22,7 +22,7 @@ Duas apps que falam com a mesma API (Express + MongoDB, em `server/`):
    - VS Code → extensão *Live Server* → "Go Live" (porta 5500).
 
    A origem das páginas (ex.: `http://localhost:8000`) tem de estar em `CORS_ORIGINS` no `server/.env`.
-3. Abre as duas apps (ver a tabela acima). Contas de demonstração: `aluno@demo.pt` / `demo1234` / PIN `1234` e `ana@demo.pt` / `demo1234` / PIN `4321`; no terminal, `bar@demo.pt` / `demo1234` / PIN `9999`.
+3. Abre as duas apps (ver a tabela acima). Contas de demonstração: `aluno@demo.pt` / `demo1234` / PIN `1234` e `ana@demo.pt` / `demo1234` / PIN `4321`; no terminal, `bar@demo.pt` / `demo1234` / PIN `9999`. Há ainda três contas IPVC e um guia completo em [`docs/testes.md`](docs/testes.md).
 4. Faz um pedido na app dos alunos: aparece logo no terminal (Socket.IO). No terminal avança o pedido (Recebido → A preparar → Pronto → Entregue): o aluno recebe os avisos.
 
 > Não abras os ficheiros com duplo clique (`file://`): a API só aceita pedidos das origens em `CORS_ORIGINS`.
@@ -42,6 +42,14 @@ Depois de configurares `server/.env` (passo 1), faz duplo clique em **`start.bat
 
 O servidor recusa arrancar se faltar `MONGODB_URI` ou `JWT_SECRET`, ou se o MongoDB não for um replica set.
 
+O catálogo da API é a fonte verdadeira de nomes, preços, stock, alergénios e avaliações. Para levar ao Atlas alterações feitas em `shared/data.js` **sem apagar contas, pedidos nem stock**, corre:
+
+```sh
+cd server && npm run products:update
+```
+
+`npm run seed` continua a apagar tudo; `products:update` só atualiza/cria produtos. Mudando um preço diretamente na base de dados, a app e o total cobrado usam esse valor sem mudar código.
+
 O terminal não tem chaves no frontend: as rotas `/api/terminal` exigem a sessão de uma conta com o papel `staff`, e cada ação fica registada com o nome da funcionária.
 
 ### Conta do terminal
@@ -57,6 +65,8 @@ cd server
 MONGODB_URI="<connection string do Atlas>" npm run create-staff                     # conta acima
 MONGODB_URI="<...>" npm run create-staff -- maria@ipvc.pt "Maria Silva" <password> <pin>   # outra funcionária
 ```
+
+As três contas IPVC (`goncalo.rodrigues@ipvc.pt`, `tiagojacome@ipvc.pt`, `matiomacedo@ipvc.pt`) também são criadas pelo seed e podem ser adicionadas a uma base existente com `cd server && npm run users:create` (sem apagar dados). Credenciais e guia de avaliação em [`docs/testes.md`](docs/testes.md).
 
 ## Publicar online (Render + Vercel)
 
@@ -127,6 +137,30 @@ Em desenvolvimento local nada disto é preciso: continua a usar `js/config.js` c
 - **Terminal:** fila de pedidos (avançar por botão ou barra), reservas por hora de levantamento, stock com +/−, anular pedidos (devolve o saldo e repõe o stock), pausar pedidos na hora e **Resumo** do dia no cabeçalho.
 
 A interface usa transições suaves em botões, chips, cartões e painéis (entrada em cascata, brilho ao pairar, resposta ao toque). Com **movimento reduzido** ativo no sistema, as animações são desligadas automaticamente.
+
+## Horário de funcionamento
+
+O bar abre das **8:00 às 20:00** (`BAR.open` / `BAR.close` em `shared/data.js`, hora de Lisboa). Tanto a app como o servidor calculam o estado a partir desses valores — não há texto fixo “Aberto agora”. O cabeçalho mostra **“Aberto agora”** ou **“Fechado · abre às 08:00”**.
+
+Fora do horário, o botão *Pedir agora* fica desativado e a app passa a reservar. O servidor também recusa pedidos `now` fora do horário com `400` e `reason: "closed"` (teste em `student.test.js`). Reservas continuam disponíveis até às 18:00 do próprio dia, nos intervalos de 30 min.
+
+## Avaliações dos pratos
+
+Depois de um pedido entregue (`done`) aparece no histórico a opção de avaliar o prato. Cada aluno tem **uma avaliação por produto**, que pode editar; só avalia quem-teve um pedido `done` com esse produto (o servidor verifica e devolve `403 rating_forbidden` a quem nunca o pediu).
+
+- Nota de **1 a 5 estrelas** e comentário curto opcional.
+- A média (uma casa decimal) e o número de avaliações aparecem no cartão e no detalhe do prato; vêm do `GET /api/menu`.
+- No detalhe do prato vêem-se os comentários dos colegas (`GET /api/products/:id/ratings`).
+- No terminal, o separador **Avaliações** mostra todas e permite **ocultar comentários impróprios**. Esconder o comentário não altera a nota nem a média; a avaliação volta a aparecer se for reativada.
+
+## Alergénios e preferências
+
+Cada produto tem uma lista `allergens` com identificadores dos **14 alergénios da UE** (Regulamento (UE) 1169/2011): cereais com glúten, crustáceos, ovos, peixe, amendoins, soja, leite, frutos de casca rija, aipo, mostarda, sésamo, sulfitos, tremoço e moluscos.
+
+- O detalhe do prato mostra a lista com ícone e nome; o cartão mostra a nota **“Contém…”**. Produtos sem alergénios dizem explicitamente isso.
+- As preferências **Sem glúten** e **Sem lactose** do ecrã **Mais** filtram pelo alergénio real (`gluten` / `milk`), não por etiquetas soltas, e ficam guardadas no dispositivo (por conta).
+
+> Os alergénios atualmente no catálogo são **provisórios**: é preciso pedir ao bar a informação real de cada prato antes de usar a app como fonte oficial.
 
 ## Reserva não levantada (regra oficial)
 
@@ -220,8 +254,8 @@ Com a app **fechada** é o servidor que envia o aviso, por **Web Push**: o termi
 - Para as usar a partir do ambiente (opcional), definir `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (por omissão `https://breakplus-one.vercel.app`).
 - No iPhone, o Web Push só funciona com a app **instalada no ecrã principal** (iOS 16.4+). No Android/Chrome funciona no browser e na PWA.
 - As subscrições inválidas (404/410) são apagadas automaticamente.
-- No ecrã **Mais** existe **Testar com a app fechada**: pede ao servidor um aviso Web Push e diz quantos dispositivos o receberam. Serve para confirmar que o servidor está atualizado (`GET /api/version` mostra o commit em produção).
-- Se o servidor ainda não tiver o Web Push, o teste avisa “A API ainda não tem o Web Push”.
+- A rota `POST /api/push/test` continua disponível para diagnóstico (autenticada): pede ao servidor um aviso Web Push e diz quantos dispositivos o receberam. Serve para confirmar que o servidor está atualizado (`GET /api/version` mostra o commit em produção). Os botões de teste foram retirados do ecrã **Mais**.
+- Se o servidor ainda não tiver o Web Push, a rota responde `404` (`reason: not_found`).
 
 ### Testar com dois separadores
 
@@ -245,17 +279,24 @@ terminal/index.html   app do terminal
 terminal/js/          store.js (ações do balcão), ui.js, app.js
 terminal/css/         estilos do terminal
 shared/
-  data.js             pratos (com complexidade/tempo), bar e regras das reservas (o servidor também lê este ficheiro)
+  data.js             pratos (preço, alergénios, complexidade), horário do bar e regras das reservas (o servidor também lê este ficheiro)
   queue.js            fila com prioridade justa: espera, complexidade, quantidade e agrupamento
   util.js             funções puras (formatação, datas, totais)
   api.js              requestJson() + createStore(): estado do servidor, atualizado por Socket.IO (polling de recurso)
   tokens.css          cores e sombras comuns às duas apps
   boot.css            ecrã de carregamento inicial (spinner) das duas apps
   nozoom.js           bloqueia o zoom por gesto nas duas apps (telemóvel/PWA)
+docs/
+  testes.md           credenciais, percurso curto, checklist manual e limitações (Fase 3)
+FEITO.MD              verificação das issues marcadas como feitas
 scripts/
   build-config.js     build da Vercel: copia o frontend para dist/ e gera os config.js
 vercel.json           build e pasta publicada na Vercel
 server/               API (ver server/README.md)
+  src/student.js        rotas dos alunos: menu, horário, pedidos e avaliações
+  src/terminal.js       rotas do balcão: fila, resumo, stock e moderação das avaliações
+  src/catalogue.js      envia o catálogo da BD (nome/preço/stock/alergénios/avaliações)
+  src/update-products.js  atualiza/cria produtos na BD sem apagar dados (npm run products:update)
   src/reservations.js   regra da reserva não levantada (fila automática + no-show)
   src/summary.js        agregações do resumo diário do terminal
 images/               logótipo e fotos dos pratos (caminhos vêm da BD; shared/data.js só semeia/faz fallback)
@@ -273,6 +314,13 @@ node --test --test-concurrency=1 server/test/*.test.js
 ```
 
 Usa um MongoDB em memória, nunca a base de dados de `server/.env`. `--test-concurrency=1` evita que os
-testes com relógio simulado se influenciem entre si.
+testes com relógio simulado se influenciem entre si. São 132 testes, entre eles:
+
+- `student.test.js` — login, pedidos, cardápio da BD, horário (`closed`) e avaliações (403 e atualização);
+- `terminal.test.js` — proteção das rotas, resumo do dia e moderação das avaliações;
+- `reservations.test.js` — fila automática 10 min antes e reembolso 30 min depois;
+- `realtime.test.js`, `server.test.js` e os restantes módulos (fila, ofertas, estado do servidor).
+
+Para validar as duas apps à mão (credenciais, percurso curto, checklist e limitações), ver [`docs/testes.md`](docs/testes.md). O mapa das issues fechadas verificadas está em [`FEITO.MD`](FEITO.MD).
 
 Estados de um pedido: `reserved` → `received` → `preparing` → `ready` → `done` (ou `cancelled`).

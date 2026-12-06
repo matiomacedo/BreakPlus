@@ -5,6 +5,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const mongoose = require('mongoose');
 const { startServer, stopServer, resetData, call, login } = require('./helpers');
 const { loadConfig } = require('../src/config');
+const { clock, lisbonDateKey, lisbonEpoch } = require('../src/time');
 
 const ENV = { MONGODB_URI: 'mongodb://x', JWT_SECRET: 's' };
 
@@ -28,6 +29,9 @@ test('sem CORS_ORIGINS não autoriza nenhuma origem externa', () => {
 /* ---------- Com servidor ---------- */
 
 test('com servidor', async (t) => {
+  const realNow = clock.now;
+  clock.now = () => lisbonEpoch(lisbonDateKey(realNow()), '10:00');   // horário aberto
+  t.after(() => { clock.now = realNow; });
   await startServer();
   t.after(stopServer);
   await resetData();

@@ -15,6 +15,11 @@ Imagens usadas no avatar da app dos alunos (ecrã **Mais**).
 | ------------- | --------------------- |
 | `goncalo.svg` | `aluno@demo.pt`       |
 | `ana.svg`     | `ana@demo.pt`         |
+| `goncalo-rodrigues.png` | `goncalo.rodrigues@ipvc.pt` |
+| `tiago-jacome.png`      | `tiagojacome@ipvc.pt`       |
+| `matio-macedo.png`      | `matiomacedo@ipvc.pt`       |
+
+Os três `.png` ainda não existem: o código já aponta para esses nomes e a app mostra a inicial do nome enquanto o ficheiro não é criado.
 
 Para definir a imagem de um utilizador:
 
