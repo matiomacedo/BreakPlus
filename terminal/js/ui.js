@@ -483,10 +483,14 @@ function openProductForm(productId = null) {
   $('#product-periods').innerHTML = periods.map((period) => `<label><input type="checkbox" value="${escapeHtml(period)}" ${product?.periods?.includes(period) ? 'checked' : ''}>${escapeHtml(period)}</label>`).join('');
   $('#product-allergens').innerHTML = ALLERGENS.map((allergen) => `<label><input type="checkbox" value="${escapeHtml(allergen.id)}" ${product?.allergens?.includes(allergen.id) ? 'checked' : ''}>${escapeHtml(allergen.icon)} ${escapeHtml(allergen.name)}</label>`).join('');
   $('#product-form-panel').hidden = false;
+  $('#product-add-button').hidden = true;
   $('#product-name').focus();
 }
 
-function closeProductForm() { $('#product-form-panel').hidden = true; }
+function closeProductForm() {
+  $('#product-form-panel').hidden = true;
+  $('#product-add-button').hidden = false;
+}
 
 /* ==========================================================================
    Navegação, aviso e confirmação
