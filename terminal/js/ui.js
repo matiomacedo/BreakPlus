@@ -20,6 +20,7 @@ const ui = {
   dragging: false,      // a arrastar uma barra: não redesenhar a fila
   pending: false,       // houve alterações enquanto se arrastava
 };
+window.ui = ui;
 
 /* ---------- Tempo ---------- */
 
@@ -73,7 +74,8 @@ const roleBadge = (o) => (o.role && o.role !== 'Estudante' ? `<span class="role"
 
 const linesHTML = (items, free = false) => Object.entries(items).map(([id, qty]) => {
   const item = findItem(id);
-  return `<li><span>${qty}× ${escapeHtml(item.name)}</span><b>${free ? '0,00€' : eur(qty * item.price)}</b></li>`;
+  const price = Number(item.price) || 0;
+  return `<li><span>${qty}× ${escapeHtml(item.name)}</span><b>${free ? '0,00€' : eur(qty * price)}</b></li>`;
 }).join('');
 
 /** Café pago por outra pessoa: identifica quem ofereceu e que não há cobrança no balcão. */
@@ -355,9 +357,14 @@ function stockProductCardHTML(item, qty, state) {
   const src = imageUrl(item);
   const inactive = item.active === false;
   const desc = item.description ? String(item.description) : '';
-  const shortDesc = desc.length > 110 ? `${desc.slice(0, 110)}…` : desc;
+  const shortDesc = (() => {
+    if (desc.length <= 110) return desc;
+    const chars = Array.from(desc);
+    return chars.length > 110 ? `${chars.slice(0, 110).join('')}…` : desc;
+  })();
+  const pid = item.itemId ?? item.id;
   return `
-  <article class="stock stock-product ${inactive ? 'is-inactive' : ''}" id="stock-${escapeHtml(item.id)}" data-id="${escapeHtml(item.id)}" data-state="${state.key}">
+  <article class="stock stock-product ${inactive ? 'is-inactive' : ''}" id="stock-${escapeHtml(pid)}" data-id="${escapeHtml(pid)}" data-state="${state.key}">
     <div class="stock-head">
       <div class="thumb">
         <span class="thumb-fallback">${icon('utensils')}</span>
@@ -375,14 +382,14 @@ function stockProductCardHTML(item, qty, state) {
     <div class="stock-meta-line">${inactive ? 'Fora do menu dos alunos.' : escapeHtml(shortDesc)}</div>
     <div class="stock-meta price-line">${eur(item.price)}${item.category ? ` · ${escapeHtml(item.category)}` : ''}</div>
     <div class="stepper">
-      <button class="step" data-act="stock-adjust" data-id="${escapeHtml(item.id)}" data-delta="-1" aria-label="Menos uma unidade">${icon('minus')}</button>
+      <button class="step" data-act="stock-adjust" data-id="${escapeHtml(pid)}" data-delta="-1" aria-label="Menos uma unidade">${icon('minus')}</button>
       <div class="qty"><b data-role="qty">${qty}</b><small>unidades</small></div>
-      <button class="step plus" data-act="stock-adjust" data-id="${escapeHtml(item.id)}" data-delta="1" aria-label="Mais uma unidade">${icon('plus')}</button>
+      <button class="step plus" data-act="stock-adjust" data-id="${escapeHtml(pid)}" data-delta="1" aria-label="Mais uma unidade">${icon('plus')}</button>
     </div>
-    <button class="btn soft wide" data-act="stock-toggle" data-id="${escapeHtml(item.id)}" data-role="toggle">${qty === 0 ? `${icon('check-circle')}Reativar (+10)` : `${icon('ban')}Marcar como esgotado`}</button>
+    <button class="btn soft wide" data-act="stock-toggle" data-id="${escapeHtml(pid)}" data-role="toggle">${qty === 0 ? `${icon('check-circle')}Reativar (+10)` : `${icon('ban')}Marcar como esgotado`}</button>
     <div class="stock-actions-row">
-      <button class="btn soft" data-act="product-edit" data-id="${escapeHtml(item.id)}">Editar</button>
-      <button class="btn ${inactive ? 'soft' : 'soft-danger'}" data-act="product-active" data-id="${escapeHtml(item.id)}" data-active="${inactive ? 'true' : 'false'}">${inactive ? 'Ativar no menu' : 'Desativar'}</button>
+      <button class="btn soft" data-act="product-edit" data-id="${escapeHtml(pid)}">Editar</button>
+      <button class="btn ${inactive ? 'soft' : 'soft-danger'}" data-act="product-active" data-id="${escapeHtml(pid)}" data-active="${inactive ? 'true' : 'false'}">${inactive ? 'Ativar no menu' : 'Desativar'}</button>
     </div>
   </article>`;
 }
@@ -393,12 +400,13 @@ function renderStock() {
   const grid = $('#stock-products-grid');
   if (!grid) return;
   const items = allItems();
-  const signature = JSON.stringify(items.map((i) => [i.id, i.name, i.subtitle, i.photo, i.price, i.description, i.category, i.active]));
+  const signature = JSON.stringify(items.map((i) => [i.itemId ?? i.id, i.name, i.subtitle, i.photo, i.price, i.description, i.category, i.active]));
   if (!grid.children.length || signature !== lastStockSignature) {
     lastStockSignature = signature;
     const stock = Store.get().stock || {};
     grid.innerHTML = items.map((item) => {
-      const qty = stock[item.id] ?? 0;
+      const pid = item.itemId ?? item.id;
+      const qty = stock[pid] ?? 0;
       return stockProductCardHTML(item, qty, stockState(qty));
     }).join('');
   }
@@ -406,12 +414,16 @@ function renderStock() {
   const stock = Store.get().stock || {};
   let ok = 0, low = 0, out = 0;
   items.forEach((item) => {
-    const qty = stock[item.id] ?? 0;
+    const pid = item.itemId ?? item.id;
+    const qty = stock[pid] ?? 0;
     const state = stockState(qty);
     if (state.key === 'ok') ok++; else if (state.key === 'low') low++; else out++;
 
-    const card = $('#stock-' + item.id);
-    if (!card) return;
+    const card = $('#stock-' + pid);
+    if (!card) {
+      console.warn('Card de stock não encontrado para produto:', pid);
+      return;
+    }
     card.dataset.state = state.key;
     card.classList.toggle('is-inactive', item.active === false);
     const qtyEl = card.querySelector('[data-role=qty]');
@@ -660,14 +672,13 @@ function announceArrivals() {
 
 function render() {
   renderTopbar();
-  if (ui.dragging) { ui.pending = true; return; }     // não mexer na fila enquanto se arrasta uma barra
+  if (ui.dragging) { ui.pending = true; return; }
 
   announceArrivals();
   renderOrders();
   renderReservations();
   renderStock();
   if (ui.tab === 'ratings' && Store.ratingsLoaded()) renderRatings();
-  if (ui.tab === 'stock') renderProducts();
 
   const orders = Store.get().orders;
   orders.forEach((o) => { ui.known.add(o.number); ui.lastStatus[o.number] = o.status; });

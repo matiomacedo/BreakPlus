@@ -3,7 +3,7 @@
    Cada pedido leva o token da funcionária com sessão iniciada (../js/auth.js).
    ========================================================================== */
 
-const terminalRequest = (path, body) => Auth.api('/api/terminal' + path, body);
+const terminalRequest = (path, body, method) => Auth.api('/api/terminal' + path, body, method);
 let ratingCache = [];
 let ratingsLoaded = false;
 

@@ -405,7 +405,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .moderation-note { color: var(--danger); }
 .rating-card .btn { justify-self: start; }
 
-.product-form-panel { display: grid; gap: 18px; }
 /* 12. PRODUTOS (modal) --------------------------------------------------- */
 #product-modal.modal .modal-card.product-modal-card { width: min(1400px, calc(100vw - 24px)) !important; max-width: min(1400px, calc(100vw - 24px)) !important; max-height: min(92dvh, 980px); overflow: auto; padding: 24px 28px; }
 .product-form-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
@@ -424,22 +423,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
 .product-checks label { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 99px; background: var(--chip); color: var(--ink); font-size: 14px; }
 .product-checks input { accent-color: var(--brand); }
 .product-form-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-.product-admin-grid { display: grid; gap: 12px; }
-.product-admin-card { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px; background: var(--card); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
-.product-admin-card.inactive { opacity: .7; }
-.product-admin-image { display: grid; place-items: center; width: 96px; height: 76px; overflow: hidden; background: var(--chip); border-radius: var(--r-md); color: var(--mut); font-size: 12px; }
-.product-admin-image img { width: 100%; height: 100%; object-fit: cover; }
-.product-admin-info { display: grid; gap: 3px; min-width: 0; }
-.product-admin-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.product-admin-name > span { padding: 2px 8px; border-radius: 99px; background: var(--chip); color: var(--mut); font-size: 12px; font-weight: 700; }
-.product-admin-info p { color: var(--brand); font-weight: 700; }
-.product-admin-info small { overflow: hidden; color: var(--mut); text-overflow: ellipsis; white-space: nowrap; }
-.product-admin-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.product-admin-actions .btn { min-height: 44px; }
-.product-add-fab {
-  position: fixed; right: clamp(18px, 3vw, 36px); bottom: clamp(18px, 3vw, 36px); z-index: 24;
-  min-height: 56px; padding: 0 22px; border-radius: 999px; box-shadow: var(--shadow-lg);
-}
 /* Foto à esquerda; nome e estado empilhados à direita (nomes compridos não esmagam a etiqueta) */
 .stock-head { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
 .stock-head .thumb { grid-row: 1 / span 2; align-self: start; }
@@ -589,10 +572,6 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   .num { font-size: 42px; }
   .toast { top: 12px; right: 12px; }
   .summary-grid { grid-template-columns: 1fr; }
-  .product-admin-card { grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
-  .product-admin-image { width: 68px; height: 68px; }
-  .product-admin-actions { grid-column: 1 / -1; justify-content: flex-start; }
-  .product-add-fab { right: 16px; bottom: 16px; min-height: 52px; }
   .product-form { grid-template-columns: 1fr; }
   .product-form-wide { grid-column: auto; }
 }
@@ -621,5 +600,22 @@ h2 { font-size: 17px; line-height: 22px; letter-spacing: -.01em; font-weight: 80
   .thumb img { opacity: 1; }
 }
 
-/* FAB novo produto (so Stock) */
-.fab-add-product{position:fixed;right:clamp(14px,2.2vw,24px);bottom:calc(clamp(14px,2.2vw,24px) + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:999px;border:0;background:var(--accent,var(--brand));color:var(--onb);display:none;align-items:center;justify-content:center;box-shadow:0 10px 26px rgba(0,0,0,.22);z-index:40;cursor:pointer}.fab-add-product .ic{width:26px;height:26px}body.view-stock-active .fab-add-product{display:flex}.fab-add-product:active{transform:scale(.98)}.fab-add-product:focus-visible{outline:3px solid color-mix(in srgb,var(--accent,var(--brand)) 55%,white);outline-offset:2px}
+/* FAB novo produto (só no Stock) */
+.fab-add-product {
+  position: fixed; right: clamp(14px, 2.2vw, 24px);
+  bottom: calc(clamp(14px, 2.2vw, 24px) + env(safe-area-inset-bottom, 0px));
+  z-index: 40; display: none; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border: 0; border-radius: 999px;
+  background: var(--accent, var(--brand)); color: var(--onb); cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
+}
+.fab-add-product .ic { width: 26px; height: 26px; }
+body.view-stock-active .fab-add-product { display: flex; }
+.fab-add-product:active { transform: scale(.98); }
+.fab-add-product:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent, var(--brand)) 55%, white);
+  outline-offset: 2px;
+}
+
+/* O FAB fica por cima do conteúdo; espaço extra evita tapar o último cartão. */
+#view-stock { padding-bottom: 96px; }

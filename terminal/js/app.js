@@ -6,8 +6,15 @@
    ========================================================================== */
 
 const orderOf = (number) => Store.get().orders.find((o) => o.number === +number);
-const writeFailed = (r) => !r || r.ok === false;
-const writeError = () => toast('Não foi possível gravar', 'O servidor não respondeu. Tenta outra vez.');
+const writeFailed = (r) => {
+  if (r && r.ok !== false) return false;
+  console.warn('Falha ao gravar no servidor:', r);
+  return true;
+};
+const writeError = () => {
+  if (typeof toast === 'function') toast('Não foi possível gravar', 'A alteração não foi aceite. Tenta outra vez.');
+  else alert('Não foi possível gravar. Tenta outra vez.');
+};
 
 /* Resumo do dia: pedido de leitura à API. A fila continua a atualizar por trás
    (Store.subscribe → render), por isso o painel nunca bloqueia o terminal. */
@@ -32,7 +39,6 @@ const ACTIONS = {
       if (writeFailed(result)) return writeError();
       renderRatings();
     }
-    if (d.tab === 'products') renderProducts();
   },
   'goto-orders': () => showTab('orders'),
 
@@ -224,7 +230,7 @@ document.addEventListener('input', (event) => {
 document.addEventListener('change', (event) => {
   const input = event.target.closest('.speed-input');
   if (!input) return;
-  ui.dragging = false;
+  if (window.ui) window.ui.dragging = false;
   const o = orderOf(input.dataset.number);
   if (!o) return;                                   // o pedido pode ter saído da lista entretanto
   const status = STEPS[+input.value];
@@ -240,11 +246,11 @@ document.addEventListener('change', (event) => {
   loadSummary();
 });
 
-document.addEventListener('pointerdown', (event) => { if (event.target.closest('.speed-input')) ui.dragging = true; });
+document.addEventListener('pointerdown', (event) => { if (event.target.closest('.speed-input') && window.ui) window.ui.dragging = true; });
 const endDrag = () => {
-  if (!ui.dragging) return;
-  ui.dragging = false;
-  if (ui.pending) { ui.pending = false; render(); }
+  if (!window.ui || !window.ui.dragging) return;
+  window.ui.dragging = false;
+  if (window.ui.pending) { window.ui.pending = false; if (typeof render === 'function') render(); }
 };
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);

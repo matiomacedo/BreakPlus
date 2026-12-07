@@ -281,8 +281,7 @@
     </div>
   </div>
 
-  <!-- Ordem importa: configuração → dados partilhados → login → store → UI → eventos.
-       O endereço da API é o mesmo da app dos alunos (js/config.js). -->
+  <!-- Ordem: config → partilhados → auth → UI (showConnection/toast) → store → app -->
   <script src="../js/config.js"></script>
   <script src="../shared/data.js"></script>
   <script src="../shared/queue.js"></script>
@@ -290,8 +289,8 @@
   <script src="../shared/api.js"></script>
   <script src="../shared/nozoom.js"></script>
   <script src="../js/auth.js"></script>
-  <script src="js/store.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
