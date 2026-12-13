@@ -145,7 +145,7 @@ const Auth = (() => {
         if (!allowed(r.user)) { pin = ''; drawDots(); step(1); return err('Esta conta não tem acesso a esta aplicação'); }
         localStorage.setItem(cfg.key, r.token);
         saveUser(r.user);
-        return enter(r.user);                     // enter() mantém o overlay até os dados carregarem
+        return await enter(r.user);               // sem await, o finally escondia-o logo; enter() mantém o overlay até os dados carregarem
       }
       pin = ''; drawDots();
       const dots = el('pin-dots'); dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake');
@@ -177,8 +177,7 @@ const Auth = (() => {
       if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('back');
     });
 
-    /* Teclado do telemóvel: rola o campo focado para ficar acima do teclado.
-       O zoom continua bloqueado (shared/nozoom.js); aqui só se ajusta o scroll. */
+    /* Teclado do telemóvel: rola o campo focado para ficar acima do teclado. */
     const auth = el('auth');
     const isField = (node) => node instanceof Element && /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName);
     const revealFocused = () => {

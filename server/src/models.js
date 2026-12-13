@@ -24,7 +24,7 @@ const Product = model('Product', new Schema({
   tag: String, tagStyle: String,
   complexity: Number, prepMin: Number,
   badges: [{ _id: false, text: String, style: String }],
-  allergens: [String],
+  allergens: { type: [String], default: undefined },   // ausente = sem informação; [] = sem alergénios
   dietary: [String],
 }));
 

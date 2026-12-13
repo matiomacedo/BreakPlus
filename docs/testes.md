@@ -30,7 +30,7 @@ Numa base de dados que já tenha dados (não apagar nada):
 ```sh
 cd server
 npm run products:update    # atualiza/cria produtos a partir de shared/data.js
-npm run users:create       # cria/atualiza as 3 contas IPVC sem mexer em saldos nem pedidos
+npm run users:create       # cria as 3 contas IPVC que faltem; nas existentes não mexe em password, PIN, saldo nem pedidos
 npm run create-staff       # conta do terminal, se não existir
 npm run dev
 ```
@@ -87,5 +87,4 @@ O detalhe issue a issue (com evidência no código) está em `FEITO.MD`.
 - As **reservas são só para o dia de hoje** e a regra de não levantamento cancela apenas pedidos ainda `reserved` ou `received`; se o balcão já começou a preparar, não cancela.
 - **Não há testes automatizados de frontend.** Os testes Playwright eram opcionais na issue e não foram incluídos; o checklist acima é o artefacto de validação da Fase 3. A automação existente cobre a API (`node --test --test-concurrency=1 server/test/*.test.js`).
 - No iPhone, o Web Push com a app fechada exige instalar a PWA no ecrã principal (iOS 16.4+). Alterações no frontend precisam de **hard reload** por causa do service worker.
-- As fotos das três contas IPVC ainda não existem: o código aponta para `goncalo-rodrigues.png`, `tiago-jacome.png` e `matio-macedo.png` em `ProfilePictureUser/`. Até lá aparece a inicial do nome.
 - `dist/` é gerado no build da Vercel; alterações locais em `sw.js`/`config.js` só chegam ao deploy depois de recompilar.

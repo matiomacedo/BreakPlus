@@ -110,7 +110,7 @@ git remote set-url --add --push origin https://github.com/matiomacedo/BreakPlus.
 git remote set-url --add --push origin https://github.com/goncalobrito/breakplus_mine.git
 ```
 
-Não é preciso copiar pastas: o Render segue o `matiomacedo/BreakPlus` e a Vercel o espelho, ambos no mesmo commit.
+Não é preciso copiar pastas: o Render segue o `matiomacedo/BreakPlus` e a Vercel o espelho. O push para os dois **não é atómico** e um merge feito no GitHub só chega ao `matiomacedo/BreakPlus`: depois de cada merge faz `git pull` e `git push`, e confirma com `git ls-remote` que os dois `main` estão no mesmo commit.
 
 O `vercel.json` já define o build (`node scripts/build-config.js`) e a pasta publicada (`dist/`). Em **Settings → Environment Variables** define:
 
@@ -157,7 +157,7 @@ Depois de um pedido entregue (`done`) aparece no histórico a opção de avaliar
 
 Cada produto tem uma lista `allergens` com identificadores dos **14 alergénios da UE** (Regulamento (UE) 1169/2011): cereais com glúten, crustáceos, ovos, peixe, amendoins, soja, leite, frutos de casca rija, aipo, mostarda, sésamo, sulfitos, tremoço e moluscos.
 
-- O detalhe do prato mostra a lista com ícone e nome; o cartão mostra a nota **“Contém…”**. Produtos sem alergénios dizem explicitamente isso.
+- O detalhe do prato mostra a lista com ícone e nome; o cartão mostra a nota **“Contém…”**. Com a lista vazia aparece **“Sem alergénios registados”**; se o produto não tiver o campo, aparece **“Informação de alergénios indisponível”**.
 - As preferências **Sem glúten** e **Sem lactose** do ecrã **Mais** filtram pelo alergénio real (`gluten` / `milk`), não por etiquetas soltas, e ficam guardadas no dispositivo (por conta).
 
 > Os alergénios atualmente no catálogo são **provisórios**: é preciso pedir ao bar a informação real de cada prato antes de usar a app como fonte oficial.
@@ -224,7 +224,7 @@ A app dos alunos pode ser instalada no ecrã principal e abre em ecrã completo 
 - **Android (Chrome):** abrir a app em `http(s)://…`, menu ⋮ → **Instalar app** (ou **Adicionar ao ecrã principal**). Confirmar que abre sem barra de endereço e com o ícone do Break+.
 - **iOS (Safari):** **Partilhar** → **Adicionar ao ecrã principal**. Abre a partir do ícone em ecrã completo.
 - O service worker e a instalação exigem `http://localhost` ou HTTPS; por `file://` a app funciona, mas sem cache offline.
-- No telemóvel a app mantém o zoom fixo: o pinch e o duplo-toque estão desativados (`shared/nozoom.js` + `touch-action`), e os campos de login usam 16px para o iOS não ampliar ao focar.
+- O zoom por pinch (e Ctrl+scroll) funciona nas duas apps, para quem precisa de ampliar o texto. Só o duplo-toque não amplia (`touch-action: manipulation`), e os campos de texto usam 16px para o iOS não ampliar sozinho ao focar.
 
 > Ao alterar ficheiros da app, sobe `CACHE_VERSION` em `sw.js` para os clientes antigos receberem a versão nova.
 
@@ -233,7 +233,7 @@ A app dos alunos pode ser instalada no ecrã principal e abre em ecrã completo 
 O avatar do ecrã **Mais** mostra a fotografia do utilizador quando existe; sem imagem, mostra a inicial do nome.
 
 - A base de dados guarda o URL no campo `avatar` do utilizador (`server/src/models.js`). Pode ser um path completo (`/ProfilePictureUser/ana.svg`) ou só o nome do ficheiro (`ana.svg`); o cliente completa os nomes com `/ProfilePictureUser/`.
-- As imagens ficam em `ProfilePictureUser/` (ver o README da pasta). Os ficheiros de demonstração são `goncalo.svg` e `ana.svg`.
+- As imagens ficam em `ProfilePictureUser/` (ver o README da pasta). Os ficheiros de demonstração são `joao.svg` e `ana.svg`.
 - O campo é devolvido por `publicUser()` no login, no PIN e em `GET /api/auth/me`, por isso a app já o tem ao entrar e também o guarda na conta em cache para abrir sem rede.
 - Se a imagem falhar, o `<img>` é removido e a inicial continua visível como fallback.
 
@@ -285,7 +285,6 @@ shared/
   api.js              requestJson() + createStore(): estado do servidor, atualizado por Socket.IO (polling de recurso)
   tokens.css          cores e sombras comuns às duas apps
   boot.css            ecrã de carregamento inicial (spinner) das duas apps
-  nozoom.js           bloqueia o zoom por gesto nas duas apps (telemóvel/PWA)
 docs/
   testes.md           credenciais, percurso curto, checklist manual e limitações (Fase 3)
 FEITO.MD              verificação das issues marcadas como feitas

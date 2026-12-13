@@ -40,8 +40,6 @@ function normalizeProduct(p) {
   const photo = String(p.photo || p.image || '').trim();
   const itemId = p.itemId ?? p.id;
   const localItem = ITEMS.find((item) => item.id === itemId);
-  const localAllergens = Array.isArray(localItem?.allergens) ? localItem.allergens : [];
-  const productAllergens = Array.isArray(p.allergens) ? p.allergens : [];
   return {
     ...p,
     id: itemId,
@@ -59,9 +57,9 @@ function normalizeProduct(p) {
     tag: p.tag || '',
     tagStyle: p.tagStyle || '',
     badges: Array.isArray(p.badges) ? p.badges : [],
-    /* Atualiza também caches/API antigos que devolvem [] apesar do catálogo local
-       já ter valores. Uma lista local vazia continua a significar sem alergénios. */
-    allergens: productAllergens.length ? productAllergens : localAllergens,
+    /* A lista do servidor manda, mesmo vazia (= sem alergénios). Só se usa o catálogo local
+       se o campo não vier; se também lá faltar fica undefined (= sem informação). */
+    allergens: Array.isArray(p.allergens) ? p.allergens : localItem?.allergens,
     dietary: Array.isArray(p.dietary) ? p.dietary : [],
   };
 }

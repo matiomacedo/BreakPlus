@@ -96,7 +96,7 @@ function giftsRouter() {
       try {
         gift = await inTx(async (session) => {
           const product = await Product.findOne({ itemId: GIFT.itemId }).session(session);
-          if (!product || !(product.price > 0) || product.stock < 1) throw fail('stock', {}, 409);
+          if (!product || product.active === false || !(product.price > 0) || product.stock < 1) throw fail('stock', {}, 409);
           const amount = r2(product.price);
           const giver = await User.findOneAndUpdate(
             { _id: req.user._id, balance: { $gte: amount } },

@@ -14,6 +14,7 @@ const realtime = require('./realtime');
 const { daySummary } = require('./summary');
 const { sweepReservations } = require('./reservations');
 const { PRODUCT_IMAGES_DIR } = require('./product-images');
+const { loadSharedData } = require('./shared-data');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
 const PRODUCT_ALLERGENS = new Set([
@@ -21,9 +22,14 @@ const PRODUCT_ALLERGENS = new Set([
   'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
 ]);
 
+/* Períodos que a app usa como filtro ("Todos" e "Destaques" são calculados, não se gravam no produto). */
+const PRODUCT_PERIODS = new Set(loadSharedData().PERIODS.filter((period) => !['Todos', 'Destaques'].includes(period)));
+/* Foto: ficheiro de images/, foto enviada pelo terminal ou URL https (ex.: configurada no Atlas). */
+const PRODUCT_PHOTO = /^((\/?images|\/api\/product-images)\/[^/\\]+|https:\/\/\S+)$/;
+
 function productValues(body = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail('product');
-  if (typeof body.name !== 'string' || !body.name.trim()) throw fail('product_name');
+  if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 100) throw fail('product_name');
   const price = Number(body.price);
   if (!Number.isFinite(price) || price <= 0) throw fail('product_price');
   const roundedPrice = Math.round(price * 100) / 100;
@@ -43,12 +49,13 @@ function productValues(body = {}) {
     return [...new Set(value.map((entry) => entry.trim()))];
   };
   const photo = text('photo', 2048);
+  if (photo && !PRODUCT_PHOTO.test(photo)) throw fail('product_photo');
   return {
-    name: body.name.trim().slice(0, 100),
+    name: body.name.trim(),
     description: text('description', 1000),
     price: roundedPrice,
     category: text('category', 80),
-    periods: list('periods'),
+    periods: list('periods', PRODUCT_PERIODS),
     allergens: list('allergens', PRODUCT_ALLERGENS),
     photo,
   };
@@ -82,7 +89,8 @@ function terminalRouter() {
 
     const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'produto';
-    const filename = `${slug}.${format.ext}`;
+    // Sufixo único: dois produtos com nomes parecidos nunca partilham (nem substituem) a mesma foto.
+    const filename = `${slug}-${randomUUID().slice(0, 8)}.${format.ext}`;
     await fs.promises.mkdir(PRODUCT_IMAGES_DIR, { recursive: true });
     const target = path.join(PRODUCT_IMAGES_DIR, filename);
     const temporary = path.join(PRODUCT_IMAGES_DIR, `.${filename}.${randomUUID()}.tmp`);
@@ -94,14 +102,16 @@ function terminalRouter() {
   // Produtos desativados ficam guardados para preservar os pedidos antigos.
   r.post('/products', wrap(async (req, res) => {
     const values = productValues(req.body);
-    const last = await Product.findOne().sort({ itemId: -1 }).select('itemId').lean();
-    const itemId = (last?.itemId || 0) + 1;
     let product;
-    try {
-      product = await Product.create({ itemId, active: true, stock: 20, ...values });
-    } catch (error) {
-      if (error.code === 11000) throw fail('product_conflict', {}, 409);
-      throw error;
+    for (let attempt = 1; !product; attempt++) {
+      const last = await Product.findOne().sort({ itemId: -1 }).select('itemId').lean();
+      const itemId = (last?.itemId || 0) + 1;
+      try {
+        product = await Product.create({ itemId, active: true, stock: 20, ...values });
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        if (attempt === 5) throw fail('product_conflict', {}, 409);   // outro produto ficou com este id: tenta o seguinte
+      }
     }
     realtime.barChanged('products');
     res.status(201).json({ ok: true, product: productOut(product) });

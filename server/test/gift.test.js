@@ -72,6 +72,33 @@ test('o catálogo da API vem da BD: completa o que falta e não apaga o que est�
   assert.equal(menu.body.find((p) => p.itemId === 7).photo, 'images/cafe.png');
 });
 
+test('alergénios: o arranque preenche os que faltam, mas respeita uma lista esvaziada no terminal', async () => {
+  const menuAllergens = async (itemId) => (await terminal('/menu')).body.find((p) => p.itemId === itemId).allergens;
+  assert.equal(await menuAllergens(1), undefined);            // sem informação ≠ sem alergénios
+
+  await ensureCatalogue();
+  assert.deepEqual(await menuAllergens(1), ['gluten', 'milk']);
+
+  await terminal('/products/1', { method: 'PUT', body: { name: 'Tosta', price: 2.2, allergens: [] } });
+  await ensureCatalogue();
+  assert.deepEqual(await menuAllergens(1), []);
+});
+
+test('um café desativado no terminal não pode ser oferecido, mas as ofertas já pagas levantam-se', async () => {
+  const token = await login();
+  const paid = await send(token, 'ana@demo.pt');
+  await terminal('/products/7/active', { method: 'PUT', body: { active: false } });
+
+  const balance = (await User.findById(await giverId())).balance;
+  const refused = await send(token, 'ana@demo.pt');
+  assert.deepEqual([refused.status, refused.body.reason], [409, 'stock']);
+  assert.equal((await User.findById(await giverId())).balance, balance);    // nada foi cobrado
+  assert.equal(await Gift.countDocuments({}), 1);
+
+  const ana = await login('ana@demo.pt', 'demo1234', '4321');
+  assert.equal((await claim(ana, paid.body.gift.code)).status, 200);
+});
+
 test('oferecer desconta quem oferece; levantar não desconta quem recebe e só aí desce o stock', async () => {
   const giver = await login();
   const ana = await login('ana@demo.pt', 'demo1234', '4321');

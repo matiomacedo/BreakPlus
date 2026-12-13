@@ -85,13 +85,14 @@ const state = {
 };
 
 /* O aluno que está com sessão iniciada nesta app */
-const ME = { customer: 'Gonçalo Silva', role: 'Estudante', avatar: '' };
+const ME = { customer: '', role: '', avatar: '' };
 
 /* ---------- Dados partilhados (lidos da store) ---------- */
 
 const db = () => Store.get();
 const balance = () => db().wallet.balance;
-const stockOf = (id) => findItem(id)?.stock ?? 0;
+/** Um produto desativado no terminal conta como esgotado (ex.: já estava no carrinho ou em "Repetir"). */
+const stockOf = (id) => { const item = findItem(id); return item.active === false ? 0 : item.stock ?? 0; };
 const isPaused = () => db().paused;
 /** "Mais pedido": calculado no servidor a partir dos pedidos reais (vazio sem pedidos suficientes). */
 const isPopular = (id) => (db().popular || []).includes(id);

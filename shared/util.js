@@ -58,7 +58,7 @@ function setMenuFromApi(products) {
       tag: product.tag ?? defaults.tag ?? '',
       tagStyle: product.tagStyle ?? defaults.tagStyle ?? '',
       badges: Array.isArray(product.badges) ? product.badges : (defaults.badges || []),
-      allergens: Array.isArray(product.allergens) ? product.allergens : (defaults.allergens || []),
+      allergens: Array.isArray(product.allergens) ? product.allergens : defaults.allergens,   // undefined = sem informação
       dietary: Array.isArray(product.dietary) ? product.dietary : (defaults.dietary || []),
     };
   });

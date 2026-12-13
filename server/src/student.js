@@ -54,6 +54,16 @@ function barIsOpen(now = clock.now()) {
 const pickupAtFor = (pickupKey, pickupTime, now = clock.now()) =>
   (pickupError(pickupKey, pickupTime, now) ? null : lisbonEpoch(pickupKey, pickupTime));
 
+/* O servidor faz um POST ao endpoint da subscrição: só se aceitam os serviços de push dos browsers
+   (Chrome/Edge no Android, Firefox, Safari, Edge no Windows), nunca um endereço à escolha do cliente. */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+function isPushEndpoint(endpoint) {
+  try {
+    const url = new URL(endpoint);
+    return url.protocol === 'https:' && !url.port && PUSH_HOSTS.test(url.hostname);
+  } catch { return false; }
+}
+
 /** Horas de hoje (Lisboa) que já atingiram RESERVATION.slotCapacity: { key, full: ['12:30', ...] }. */
 async function slotsToday() {
   const key = lisbonDateKey();
@@ -157,7 +167,7 @@ function studentRouter() {
     const endpoint = sub && typeof sub.endpoint === 'string' ? sub.endpoint.trim() : '';
     const p256dh = sub && sub.keys && typeof sub.keys.p256dh === 'string' ? sub.keys.p256dh : '';
     const authKey = sub && sub.keys && typeof sub.keys.auth === 'string' ? sub.keys.auth : '';
-    if (!/^https:\/\/\S+$/i.test(endpoint) || endpoint.length > 1000 || !p256dh || !authKey) throw fail('bad_subscription');
+    if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !p256dh || !authKey) throw fail('bad_subscription');
     await PushSubscription.updateOne(
       { endpoint },
       { $set: { user: req.user._id, keys: { p256dh, auth: authKey } } },
