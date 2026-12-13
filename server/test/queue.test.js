@@ -1,7 +1,7 @@
 /* Fila com prioridade justa (shared/queue.js): regras que não podem regredir. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const Queue = require('../../shared/queue');
+const Queue = require('../../shared/queue').default;
 
 const ITEMS = [
   { id: 1, name: 'Café', category: 'Bebidas', complexity: 1, prepMin: 1 },

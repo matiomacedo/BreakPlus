@@ -43,16 +43,17 @@ if not exist "%ROOT%\server\node_modules" (
   popd
 )
 
-rem --- Python para servir as paginas ---
-set "PY="
-where py >nul 2>nul && set "PY=py -3"
-if not defined PY (
-  where python >nul 2>nul && set "PY=python"
-)
-if not defined PY (
-  echo [ERRO] Python nao encontrado. Instala em https://www.python.org/downloads/
-  pause
-  exit /b 1
+if not exist "%ROOT%\node_modules" (
+  echo A instalar dependencias das paginas ^(npm install^)...
+  pushd "%ROOT%"
+  call npm install --no-fund --no-audit
+  if errorlevel 1 (
+    popd
+    echo [ERRO] npm install falhou.
+    pause
+    exit /b 1
+  )
+  popd
 )
 
 rem --- API (porta 3000) ---
@@ -72,7 +73,7 @@ if defined WEB_RUNNING (
   echo [i] Porta 8000 ja ocupada - as paginas parecem estar a correr.
 ) else (
   echo A arrancar paginas em http://localhost:8000 ...
-  start "Break+ESTG Paginas" /D "%ROOT%" cmd /k "%PY% -m http.server 8000"
+  start "Break+ESTG Paginas" /D "%ROOT%" cmd /k "npm run dev"
 )
 
 rem --- Abrir as duas apps no browser ---

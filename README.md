@@ -17,16 +17,17 @@ Duas apps que falam com a mesma API (Express + MongoDB, em `server/`):
    npm run seed                # APAGA a base de dados e cria produtos + contas de demonstração
    npm run dev                 # API em http://localhost:3000
    ```
-2. **Páginas:** serve a pasta do projeto (a raiz, não `server/`) num servidor estático, por exemplo:
-   - na raiz do projeto: `python3 -m http.server 8000`, ou
-   - VS Code → extensão *Live Server* → "Go Live" (porta 5500).
-
+2. **Páginas** (React + Vite; precisa de Node 20.19+ ou 22.12+), noutro terminal, na raiz do projeto:
+   ```sh
+   npm install
+   npm run dev                 # páginas em http://localhost:8000
+   ```
    A origem das páginas (ex.: `http://localhost:8000`) tem de estar em `CORS_ORIGINS` no `server/.env`.
 3. Abre as duas apps (ver a tabela acima). Contas de demonstração: `aluno@demo.pt` / `demo1234` / PIN `1234` e `ana@demo.pt` / `demo1234` / PIN `4321`; no terminal, `bar@demo.pt` / `demo1234` / PIN `9999`. Há ainda três contas IPVC e um guia completo em [`docs/testes.md`](docs/testes.md).
 4. Faz um pedido na app dos alunos: aparece logo no terminal (Socket.IO). No terminal avança o pedido (Recebido → A preparar → Pronto → Entregue): o aluno recebe os avisos.
 
 > Não abras os ficheiros com duplo clique (`file://`): a API só aceita pedidos das origens em `CORS_ORIGINS`.
-> O terminal acrescenta sozinho a `/` final se o abrires como `/terminal` (sem ela, os caminhos relativos do CSS/JS apontavam para a raiz).
+> Em desenvolvimento abre o terminal com a `/` no fim: `http://localhost:8000/terminal/`.
 
 ### Arranque rápido (Windows)
 
@@ -37,8 +38,7 @@ Depois de configurares `server/.env` (passo 1), faz duplo clique em **`start.bat
 | Ficheiro | O quê | No git? |
 |---|---|---|
 | `server/.env` | `MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGINS`, `PORT`, `DATA_JS` (ver `server/.env.example`) | **não** |
-| `js/config.js` | `apiUrl` das duas apps (vazio = mesmo computador, porta 3000) | sim |
-| variáveis da Vercel | `BREAKPLUS_API_URL` → gera `dist/js/config.js` no build | — (só no deploy) |
+| variáveis da Vercel | `BREAKPLUS_API_URL`: endereço da API usado no build. Em `npm run dev` é o mesmo computador, porta 3000 | — (só no deploy) |
 
 O servidor recusa arrancar se faltar `MONGODB_URI` ou `JWT_SECRET`, ou se o MongoDB não for um replica set.
 
@@ -70,7 +70,7 @@ As três contas IPVC (`goncalo.rodrigues@ipvc.pt`, `tiagojacome@ipvc.pt`, `matio
 
 ## Publicar online (Render + Vercel)
 
-A API fica no **Render** e o frontend estático na **Vercel**. O `js/config.js` é **gerado no build** a partir de variáveis de ambiente na Vercel.
+A API fica no **Render** (`https://breakplus-bvso.onrender.com`) e o frontend na **Vercel** (`https://break-plus-server-beta.vercel.app`). As duas seguem o `main` deste repositório.
 
 ### 1. API no Render (Web Service)
 
@@ -79,7 +79,8 @@ A API fica no **Render** e o frontend estático na **Vercel**. O `js/config.js` 
 | **Root Directory** | `server` |
 | **Build Command** | `npm ci --omit=dev` (ou `npm install --omit=dev`) |
 | **Start Command** | `npm start` |
-| **Health Check Path** | vazio |
+| **Health Check Path** | `/api/version` |
+| **Build Filters → Included Paths** | `server/**` e `shared/**` (a API também lê `shared/data.js`) |
 | **Instance Type** | Free (sofre cold starts: a primeira chamada pode demorar ~5 s) |
 
 Variáveis de ambiente:
@@ -88,7 +89,8 @@ Variáveis de ambiente:
 |---|---|
 | `MONGODB_URI` | connection string do MongoDB Atlas |
 | `JWT_SECRET` | segredo aleatório novo |
-| `CORS_ORIGINS` | `https://breakplus-one.vercel.app` (o domínio da Vercel; aceita vários separados por vírgula) |
+| `CORS_ORIGINS` | `https://break-plus-server-beta.vercel.app` (o domínio da Vercel; aceita vários separados por vírgula) |
+| `VAPID_SUBJECT` | o mesmo domínio da Vercel (contacto das notificações Web Push) |
 | `NODE_ENV` | `production` |
 
 Não definir `PORT` (o Render atribui) nem `DATA_JS` (o default `../shared/data.js` funciona porque o repositório completo é clonado).
@@ -103,24 +105,13 @@ No MongoDB Atlas, **Network Access** tem de permitir o Render. No plano free os 
 
 ### 2. Frontend na Vercel
 
-O projeto da Vercel está ligado a **`goncalobrito/breakplus_mine`**, um espelho deste repositório (a conta da Vercel não tem acesso ao `matiomacedo/BreakPlus`). O clone local empurra para os dois com um só `git push`, porque o `origin` tem dois push URLs. Num clone novo, configura assim:
-
-```bash
-git remote set-url --add --push origin https://github.com/matiomacedo/BreakPlus.git
-git remote set-url --add --push origin https://github.com/goncalobrito/breakplus_mine.git
-```
-
-Não é preciso copiar pastas: o Render segue o `matiomacedo/BreakPlus` e a Vercel o espelho. O push para os dois **não é atómico** e um merge feito no GitHub só chega ao `matiomacedo/BreakPlus`: depois de cada merge faz `git pull` e `git push`, e confirma com `git ls-remote` que os dois `main` estão no mesmo commit.
-
-O `vercel.json` já define o build (`node scripts/build-config.js`) e a pasta publicada (`dist/`). Em **Settings → Environment Variables** define:
+Importa o `matiomacedo/BreakPlus` com a raiz do repositório como *Root Directory*. O `vercel.json` já define o build (`npm run build`) e a pasta publicada (`dist/`). Em **Settings → Environment Variables** define:
 
 | Nome | Valor |
 |---|---|
-| `BREAKPLUS_API_URL` | `https://breakplus.onrender.com` (o URL do Render, sem `/` no fim) |
+| `BREAKPLUS_API_URL` | `https://breakplus-bvso.onrender.com` (o URL do Render, sem `/` no fim) |
 
-O script copia o frontend para `dist/` e gera `dist/js/config.js` (`apiUrl`), usado pelas duas apps.
-
-Em desenvolvimento local nada disto é preciso: continua a usar `js/config.js` como antes.
+O Vite (`vite.config.js`) gera as duas apps em `dist/`, com o endereço da API já incluído. Sem a variável, o build falha com uma mensagem clara.
 
 ### 3. Ordem recomendada
 
@@ -129,7 +120,7 @@ Em desenvolvimento local nada disto é preciso: continua a usar `js/config.js` c
 3. Vercel → definir `BREAKPLUS_API_URL` e fazer deploy.
 4. Copiar o domínio final da Vercel para `CORS_ORIGINS` no Render e guardar (o Render reinicia).
 5. Abrir a app, entrar e confirmar na consola do browser que não há erros de CORS.
-6. Se o domínio da API mudar, sobe `CACHE_VERSION` em `sw.js` para as PWAs instaladas não continuarem com a configuração antiga em cache.
+6. Se o domínio da API mudar, atualiza `BREAKPLUS_API_URL` e faz um novo deploy na Vercel: o endereço fica gravado no build.
 
 ## O que cada uma faz
 
@@ -215,7 +206,7 @@ A app dos alunos pode ser instalada no ecrã principal e abre em ecrã completo 
 
 - `manifest.webmanifest` — nome, ícones (gerados a partir de `icons/icon-300.png`, em `icons/`), cores de `shared/tokens.css` e `start_url`.
 - `sw.js` — service worker que guarda a casca da app (HTML, CSS, JS, imagens) para abrir depressa e sem rede. As chamadas a `/api/` **não** são guardadas: os dados continuam a vir do servidor.
-- `js/pwa.js` — regista o service worker e guarda o evento de instalação para o botão “Instalar no ecrã principal” (ecrã **Mais**, quando o browser o disponibiliza).
+- `src/student/pwa.js` — regista o service worker e guarda o evento de instalação para o botão “Instalar no ecrã principal” (ecrã **Mais**, quando o browser o disponibiliza).
 - Sem rede, a app abre a última cópia e mostra o aviso fixo **“Sem ligação · a mostrar os últimos dados”**. A última resposta boa de `/api/state` fica em `localStorage` para o ecrã não aparecer vazio.
 - A sessão também fica guardada: sem rede a app abre com a última conta conhecida e **só volta ao login se o servidor recusar mesmo o token (401)**. Se ainda não houver conta guardada, mostra “Sem ligação ao servidor” com **Tentar outra vez** e volta a tentar sozinha quando a rede regressa.
 
@@ -226,7 +217,7 @@ A app dos alunos pode ser instalada no ecrã principal e abre em ecrã completo 
 - O service worker e a instalação exigem `http://localhost` ou HTTPS; por `file://` a app funciona, mas sem cache offline.
 - O zoom por pinch (e Ctrl+scroll) funciona nas duas apps, para quem precisa de ampliar o texto. Só o duplo-toque não amplia (`touch-action: manipulation`), e os campos de texto usam 16px para o iOS não ampliar sozinho ao focar.
 
-> Ao alterar ficheiros da app, sobe `CACHE_VERSION` em `sw.js` para os clientes antigos receberem a versão nova.
+> O build calcula a versão da cache a partir dos ficheiros: qualquer alteração chega sozinha aos clientes antigos. Em `npm run dev` o service worker não é registado; para testar o modo offline usa `npm run build` e `npm run preview -- --port 8000`.
 
 ## Fotografia de perfil
 
@@ -272,11 +263,14 @@ index.html            app dos alunos
 manifest.webmanifest  nome, ícones e cores da PWA
 sw.js                 service worker: cache da app e base das notificações
 icons/                ícones da PWA (fonte: icons/icon-300.png)
-js/                   app dos alunos: config, login (auth.js), store.js, estado, UI,
-                      notificações do sistema (notifications.js), PWA (pwa.js), eventos
+vite.config.js        build das duas apps e do service worker
+src/                  código React
+  common/             login (AuthGate.jsx, session.js), hooks e componentes das duas apps
+  student/            app dos alunos: App.jsx (estado e ações), um ficheiro por separador (*View.jsx),
+                      painéis (sheets.jsx), regras (logic.js), store.js, notificações e PWA
+  terminal/           terminal: App.jsx, um ficheiro por separador (*View.jsx), Summary.jsx, store.js
 css/                  estilos da app dos alunos (styles.css, auth.css)
 terminal/index.html   app do terminal
-terminal/js/          store.js (ações do balcão), ui.js, app.js
 terminal/css/         estilos do terminal
 shared/
   data.js             pratos (preço, alergénios, complexidade), horário do bar e regras das reservas (o servidor também lê este ficheiro)
@@ -288,8 +282,6 @@ shared/
 docs/
   testes.md           credenciais, percurso curto, checklist manual e limitações (Fase 3)
 FEITO.MD              verificação das issues marcadas como feitas
-scripts/
-  build-config.js     build da Vercel: copia o frontend para dist/ e gera os config.js
 vercel.json           build e pasta publicada na Vercel
 server/               API (ver server/README.md)
   src/student.js        rotas dos alunos: menu, horário, pedidos e avaliações
@@ -303,7 +295,7 @@ ProfilePictureUser/   fotografias de perfil (avatar dos utilizadores)
 ```
 
 Cada app cria a sua `Store` com `createStore()` (`shared/api.js`), injetando a forma de falar com o servidor
-(o aluno e a funcionária com o token de sessão) e as suas ações de escrita. As vistas só falam com `Store`.
+(o aluno e a funcionária com o token de sessão) e as suas ações de escrita. Os componentes leem-na com `useStore()` (`src/common/hooks.js`), que redesenha quando os dados mudam.
 
 ### Correr os testes
 

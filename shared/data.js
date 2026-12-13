@@ -5,7 +5,7 @@
 
 /* O bar (único local). "prep" = tempo de preparação estimado de um pedido na hora.
    A fila atual (tempo de espera) é calculada pelo servidor a partir dos pedidos em curso (ver shared/api.js). */
-const BAR = {
+export const BAR = {
   name: 'Bar Central ESTG',
   open: '8:00',
   close: '20:00',
@@ -13,14 +13,14 @@ const BAR = {
 };
 
 /* Regras do café oferecido a um colega (o preço vem sempre do produto no servidor). */
-const GIFT = {
+export const GIFT = {
   itemId: 7,          // "Café Espresso" no catálogo abaixo
   expireDays: 30,     // uma oferta não levantada é reembolsada ao autor passado este prazo
   maxMessage: 120,    // mensagem opcional curta
 };
 
 /* Regras das reservas (levantamento mais tarde, pago com saldo). */
-const RESERVATION = {
+export const RESERVATION = {
   stepMin: 30,            // intervalo entre horas disponíveis
   minLeadMin: 30,         // antecedência mínima para reservar (só afeta "hoje")
   cancelBeforeMin: 30,    // até quanto tempo antes se pode cancelar com reembolso
@@ -30,10 +30,10 @@ const RESERVATION = {
   slotCapacity: 10,       // máximo de reservas por hora de levantamento (o servidor recusa as seguintes)
 };
 
-const CATEGORIES = ['Todos', 'Tostas & Snacks', 'Pastelaria', 'Bebidas'];
-const PERIODS    = ['Todos', 'Destaques', 'Almoço', 'Jantar', 'Bar'];
+export const CATEGORIES = ['Todos', 'Tostas & Snacks', 'Pastelaria', 'Bebidas'];
+export const PERIODS    = ['Todos', 'Destaques', 'Almoço', 'Jantar', 'Bar'];
 
-const ALLERGENS = [
+export const ALLERGENS = [
   { id: 'gluten', name: 'Cereais com glúten', icon: '🌾' },
   { id: 'crustaceans', name: 'Crustáceos', icon: '🦐' },
   { id: 'eggs', name: 'Ovos', icon: '🥚' },
@@ -59,7 +59,7 @@ const ALLERGENS = [
    - badges:   [{ text, style }] — style: 'veg' (verde), 'warn' (amarelo) ou omitido.
    - allergens: identificadores da lista ALLERGENS; valores provisórios a validar com o bar.
    - periods:  em que filtros de "Período" o prato aparece ("Destaques" = os mais pedidos, calculado). */
-let ITEMS = [
+export const ITEMS = [
   {
     id: 1,
     complexity: 4,            // 1–5: usado pela fila com prioridade justa (shared/queue.js)
@@ -176,7 +176,6 @@ let ITEMS = [
     periods: ['Almoço', 'Jantar', 'Bar'],
   },
 ];
-const DEFAULT_ITEMS = new Map(ITEMS.map((item) => [String(item.id), item]));
 
 /* Preferências alimentares de cada produto: alimentam os interruptores do ecrã "Mais". */
 const DIETARY = {
@@ -190,21 +189,4 @@ const DIETARY = {
 };
 ITEMS.forEach((item) => { item.dietary = DIETARY[item.id] || []; });
 
-const TOPUP_AMOUNTS = [5, 10, 20, 50];
-
-/* As fotos estão em images/ na raiz do projeto. A app do terminal vive em terminal/,
-   por isso o <html> dela tem data-base="../" para os caminhos continuarem a funcionar. */
-const ASSET_BASE = document.documentElement.dataset.base || '';
-
-/** Foto do produto: a foto da BD (`photo`) manda; `image` é só o fallback local. */
-function imageUrl(item) {
-  const src = String(item?.photo || item?.image || '').trim();
-  if (!src) return '';
-  if (src.startsWith('/api/product-images/')) {
-    const apiBase = (window.BREAKPLUS_CONFIG || {}).apiUrl || `${location.protocol}//${location.hostname}:3000`;
-    return apiBase + src;
-  }
-  // URLs completas, caminhos absolutos e data URIs não levam a pasta de assets.
-  if (/^(?:[a-z]+:)?\/\//i.test(src) || src.startsWith('/') || src.startsWith('data:')) return src;
-  return ASSET_BASE + src;
-}
+export const TOPUP_AMOUNTS = [5, 10, 20, 50];

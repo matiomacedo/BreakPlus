@@ -5,41 +5,28 @@
      depressa e continuar a abrir sem rede.
    - Os pedidos à API nunca são guardados: os dados continuam a vir do
      servidor e a app mostra o aviso "Sem ligação" quando não consegue falar
-     com ele (ver js/app.js).
+     com ele (ver src/student/App.jsx).
    - Serve também de base para as notificações do sistema. O handler `push`
      mostra os avisos enviados pelo servidor (Web Push com VAPID, ver
      server/src/push.js): chegam mesmo com a app fechada.
 
-   Ao mudar ficheiros da app, sobe CACHE_VERSION para os clientes antigos
-   receberem a versão nova.
+   O build (vite.config.js) preenche CACHE_VERSION e BUILD_ASSETS: qualquer mudança
+   nos ficheiros da app gera uma versão nova e os clientes antigos atualizam sozinhos.
    ========================================================================== */
 
-const CACHE_VERSION = 'breakplus-v38';
+const CACHE_VERSION = 'breakplus-dev';
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
+
+/* JS e CSS com hash no nome, gerados pelo Vite. */
+const BUILD_ASSETS = [];
 
 /* Caminhos relativos à raiz onde está o sw.js. */
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/styles.css',
-  './css/auth.css',
-  './shared/tokens.css',
-  './shared/boot.css',
-  './shared/buttons.css',
-  './shared/data.js',
-  './shared/queue.js',
-  './shared/util.js',
-  './shared/api.js',
-  './js/config.js',
-  './js/auth.js',
-  './js/store.js',
-  './js/state.js',
-  './js/ui.js',
-  './js/notifications.js',
-  './js/pwa.js',
-  './js/app.js',
+  ...BUILD_ASSETS,
   './images/logo-break-estg.png',
   './images/logo-break-estg-dark.png',
   './images/tosta-mista-pão-rustico.png',
@@ -58,10 +45,6 @@ const APP_SHELL = [
      chave do index). Estão aqui para o terminal também abrir offline. */
   './terminal/',
   './terminal/index.html',
-  './terminal/css/terminal.css',
-  './terminal/js/app.js',
-  './terminal/js/store.js',
-  './terminal/js/ui.js',
   './icons/terminal-icon-maskable-512.png',
 ];
 

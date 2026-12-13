@@ -83,6 +83,15 @@ h3 { font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -.01e
 @keyframes chipOn { from { transform: scale(.88); } }
 
 .rise { animation: rise .6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+.view > :where(:not(.body, .list, .pop)), .view > .body > * { animation: rise .6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 55ms); }
+/* Posição de cada bloco na cascata (ecrãs e painel); os cartões do menu definem a sua em BarView.jsx. */
+:is(.view, .view > .body, .pane) > :nth-child(2) { --i: 1; }
+:is(.view, .view > .body, .pane) > :nth-child(3) { --i: 2; }
+:is(.view, .view > .body, .pane) > :nth-child(4) { --i: 3; }
+:is(.view, .view > .body, .pane) > :nth-child(5) { --i: 4; }
+:is(.view, .view > .body, .pane) > :nth-child(6) { --i: 5; }
+:is(.view, .view > .body, .pane) > :nth-child(7) { --i: 6; }
+:is(.view, .view > .body, .pane) > :nth-child(n + 8) { --i: 7; }
 .pop  { animation: pop .55s var(--ease) backwards; }
 .bump { animation: bump .4s var(--ease); }
 #tray-count { display: inline-block; }

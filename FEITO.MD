@@ -9,22 +9,22 @@ Auditoria feita a 30 de novembro de 2026 sobre o estado atual do projeto (inclui
 | #1 Atualização em tempo real (Socket.IO) | ✅ | `server/src/realtime.js`, ligado em `server/src/index.js`; cliente em `shared/api.js`; eventos `order` ao dono/terminal e `queue` aos outros; 5 testes em `realtime.test.js` |
 | #2 Validar as reservas no servidor | ✅ | `server/src/student.js`: `pickupError()`, `pickupAtFor()` e validação na rota; `pickupAt` do cliente é ignorado; preços e stock vêm da BD dentro da transação |
 | #3 Disponibilidade real dos horários | ✅ | Coleção `Slot` com índice único, `takeSlot()` atómico com `count < slotCapacity`, libertação no cancelamento; UI desativa horas esgotadas. A grelha da UI usa a hora do browser; o servidor valida sempre em `Europe/Lisbon` |
-| #4 Aviso de pedido pronto como notificação do sistema | ✅ | `js/notifications.js`, disparo em `js/app.js` ao passar a `ready`, handler `push` em `sw.js` e `server/src/push.js` para app fechada |
+| #4 Aviso de pedido pronto como notificação do sistema | ✅ | `src/student/notifications.js`, disparo em `src/student/useBarNews.js` ao passar a `ready`, handler `push` em `sw.js` e `server/src/push.js` para app fechada |
 | #5 Reservas não levantadas e passagem automática para a fila | ✅ | `server/src/reservations.js`: entra na fila 10 min antes (`auto_queued`), cancela e reembolsa 30 min depois (`no_show`); nunca cancela `preparing`/`ready`/`done`; 6 testes em `reservations.test.js` |
-| #7 Menu e preços servidos pela API (uma só fonte) | ✅ | `GET /api/menu` e `GET /api/terminal/menu` usam `productOut`; `refreshMenu()` em `shared/api.js` atualiza `BREAKPLUS_PRODUCTS` (fonte de `allItems()`); `findItem()` devolve *Produto indisponível*; `npm run products:update` |
-| #8 Horário de funcionamento real (aberto/fechado) | ✅ | `BAR.open`/`BAR.close` em `shared/data.js`, cálculo em `js/state.js` e `server/src/student.js`; pedido `now` fora do horário → `400 closed`; teste em `student.test.js` |
-| #9 Preferências alimentares a funcionar e guardadas | ✅ | `js/state.js` e `js/app.js`: interruptores guardados no dispositivo por conta; filtros vegetariano, *Sem glúten* e *Sem lactose* usam `dietary`/`allergens` reais |
+| #7 Menu e preços servidos pela API (uma só fonte) | ✅ | `GET /api/menu` e `GET /api/terminal/menu` usam `productOut`; `refreshMenu()` em `shared/api.js` atualiza o catálogo (fonte de `allItems()`); `findItem()` devolve *Produto indisponível*; `npm run products:update` |
+| #8 Horário de funcionamento real (aberto/fechado) | ✅ | `BAR.open`/`BAR.close` em `shared/data.js`, cálculo em `src/student/logic.js` e `server/src/student.js`; pedido `now` fora do horário → `400 closed`; teste em `student.test.js` |
+| #9 Preferências alimentares a funcionar e guardadas | ✅ | `src/student/prefs.js` e `src/student/App.jsx`: interruptores guardados no dispositivo por conta; filtros vegetariano, *Sem glúten* e *Sem lactose* usam `dietary`/`allergens` reais |
 | #10 Avaliar os pratos | ✅ | Modelo `Rating` com unicidade por utilizador/produto; só com pedido `done`; upsert edita; média/contagem no menu; `GET /api/products/:id/ratings`; moderação no terminal. Nota: o autor ainda vê o próprio comentário oculto e reeditar mantém `commentHidden` |
-| #11 Oferecer um café | ✅ | `server/src/gifts.js` (lookup, gift, claim e reembolso de ofertas não levantadas), `js/state.js` e `js/app.js` |
+| #11 Oferecer um café | ✅ | `server/src/gifts.js` (lookup, gift, claim e reembolso de ofertas não levantadas), `src/student/logic.js` e `src/student/sheets.jsx` |
 | #12 “Mais pedido” calculado a partir dos pedidos reais | ✅ | Agregação sobre pedidos concluídos dos últimos 7 dias em `server/src/orders.js`, exposta em `/api/state` com cache invalidada a cada pedido |
 | #13 Informação de alergénios nos pratos | ✅ | 14 alergénios da UE em `shared/data.js`, `allergens` no produto/API, nota no cartão e lista no detalhe, filtros por `gluten`/`milk`. **Valores provisórios: confirmar com o bar** |
 | #15 Login das funcionárias no terminal | ✅ | Papel `staff`, login em 2 passos, `staffAuth` em todas as rotas `/api/terminal/*` (outros papéis → 403) |
-| #16 Painel com o resumo do dia no terminal | ✅ | `server/src/summary.js` com agregações em Lisboa, rota `GET /api/terminal/summary?day=...`, painel com métricas e gráfico em `terminal/js/ui.js` |
-| #17 Instalar a app no telemóvel (PWA) | ✅ | `manifest.webmanifest`, `js/pwa.js`, `sw.js`, ícones em `icons/` e botão no ecrã **Mais** |
+| #16 Painel com o resumo do dia no terminal | ✅ | `server/src/summary.js` com agregações em Lisboa, rota `GET /api/terminal/summary?day=...`, painel com métricas e gráfico em `src/terminal/Summary.jsx` |
+| #17 Instalar a app no telemóvel (PWA) | ✅ | `manifest.webmanifest`, `src/student/pwa.js`, `sw.js`, ícones em `icons/` e botão no ecrã **Mais** |
 | #18 Senhas a recomeçar todos os dias | ✅ | `ticketDay`/`lastTicket` em `server/src/orders.js` com chave de dia em Lisboa; testes em `student.test.js` e `terminal.test.js` |
 | #19 Mensagem “Conta bloqueada” depois de um bloqueio já expirado | ✅ | `server/src/auth.js` limpa o bloqueio expirado em `takeAttempt()`; teste confirma `401 pin`, não `429 locked` |
-| #20 Sem rede, a app termina a sessão do aluno | ✅ | `js/auth.js` só faz logout em `401` explícito; cache de `/api/state` em `shared/api.js`; aviso *Sem ligação · a mostrar os últimos dados* |
-| #21 Escapar o texto vindo da API antes de o pôr no ecrã | ✅ | `escapeHtml()` em `shared/util.js` usado nas duas apps; avisos e modais com `textContent`. Pormenor: o fallback `g.status` em `js/state.js` não é escapado (valores atuais vêm do servidor) |
+| #20 Sem rede, a app termina a sessão do aluno | ✅ | `src/common/AuthGate.jsx` só faz logout em `401` explícito; cache de `/api/state` em `shared/api.js`; aviso *Sem ligação · a mostrar os últimos dados* |
+| #21 Escapar o texto vindo da API antes de o pôr no ecrã | ✅ | O React escapa todo o texto mostrado nas duas apps; não se usa `dangerouslySetInnerHTML` |
 
 ## Correções aplicadas depois do merge
 

@@ -9,7 +9,7 @@
      funcionar, mas sem cache offline nem notificações.
    ========================================================================== */
 
-const PWA = (() => {
+export const PWA = (() => {
   let installPrompt = null;
 
   const supported = 'serviceWorker' in navigator;
@@ -17,6 +17,11 @@ const PWA = (() => {
 
   function register() {
     if (!supported || !/^https?:$/.test(location.protocol)) return;
+    if (import.meta.env.DEV) {
+      // Em desenvolvimento a cache do service worker serviria código antigo.
+      navigator.serviceWorker.getRegistrations().then((all) => all.forEach((registration) => registration.unregister()));
+      return;
+    }
 
     window.addEventListener('load', () => {
       navigator.serviceWorker
@@ -53,5 +58,5 @@ const PWA = (() => {
 
   register();
 
-  return { register, canInstall, promptInstall };
+  return { canInstall, promptInstall };
 })();

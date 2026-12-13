@@ -2,10 +2,9 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 function loadSharedData() {
-  const src = fs.readFileSync(path.resolve(__dirname, '..', process.env.DATA_JS || '../shared/data.js'), 'utf8');
-  const sandbox = { document: { documentElement: { dataset: {} } }, localStorage: { getItem: () => null, setItem() {} } };
-  sandbox.window = sandbox;
-  return vm.runInNewContext(src + '\n;({ ITEMS: typeof ITEMS!=="undefined"?ITEMS:[], RESERVATION, BAR, PERIODS, GIFT: typeof GIFT!=="undefined"?GIFT:null })', sandbox);
+  const src = fs.readFileSync(path.resolve(__dirname, '..', process.env.DATA_JS || '../shared/data.js'), 'utf8')
+    .replace(/^export /gm, '');                // é um módulo ES (o frontend importa-o); aqui corre como script
+  return vm.runInNewContext(src + '\n;({ ITEMS: typeof ITEMS!=="undefined"?ITEMS:[], RESERVATION, BAR, PERIODS, GIFT: typeof GIFT!=="undefined"?GIFT:null })', {});
 }
 
 module.exports = { loadSharedData };

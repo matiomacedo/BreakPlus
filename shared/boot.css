@@ -2,7 +2,7 @@
    shared/boot.css — ecrã de carregamento comum às duas apps.
 
    O overlay fica visível até a app ter a sessão/estado prontos. É controlado
-   por js/auth.js (app dos alunos) e terminal/js/app.js (terminal).
+   por src/common/AuthGate.jsx.
    ========================================================================== */
 
 .boot {
