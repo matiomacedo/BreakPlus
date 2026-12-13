@@ -1,8 +1,10 @@
 # Break+ · SIR
 
-Duas apps que falam com a mesma API (Express + MongoDB, em `server/`):
+Duas apps em **React** (Vite) que falam com a mesma API (Express + MongoDB, em `server/`), com atualizações em tempo real por Socket.IO.
 
-| App | Quem usa | Abrir | Acesso |
+**Online:** [app dos alunos](https://break-plus-server-beta.vercel.app/) · [terminal do bar](https://break-plus-server-beta.vercel.app/terminal/). No plano gratuito do Render, a primeira chamada depois de uma pausa pode demorar.
+
+| App | Quem usa | Abrir (local) | Acesso |
 |---|---|---|---|
 | **Alunos / docentes** | telemóvel | `http://localhost:8000/` | login: email + password, depois o PIN do cartão |
 | **Terminal do bar** | funcionárias, no balcão (tablet/PC) | `http://localhost:8000/terminal/` | login de funcionária (papel `staff`): email + password, depois o PIN |
@@ -124,8 +126,8 @@ O Vite (`vite.config.js`) gera as duas apps em `dist/`, com o endereço da API j
 
 ## O que cada uma faz
 
-- **Alunos:** menu, carrinho, *pedir agora* ou *reservar* (só para o dia de hoje, até às **18:00**), saldo, cancelar reservas (até 30 min antes), avisos quando o pedido fica pronto. Depois das 18:00 já não há reservas nesse dia.
-- **Terminal:** fila de pedidos (avançar por botão ou barra), reservas por hora de levantamento, stock com +/−, anular pedidos (devolve o saldo e repõe o stock), pausar pedidos na hora e **Resumo** do dia no cabeçalho.
+- **Alunos:** menu com filtros, carrinho, *pedir agora* ou *reservar* (só para o dia de hoje, até às **18:00**), saldo, cancelar reservas (até 30 min antes), avaliar pratos, **oferecer um café** a um colega (por levantar ao fim de 30 dias, o valor é devolvido) e avisos quando o pedido fica pronto. Depois das 18:00 já não há reservas nesse dia.
+- **Terminal:** fila de pedidos (avançar por botão ou barra), reservas por hora de levantamento, stock com +/−, criar/editar/desativar produtos (com foto, guardada na base de dados), moderar avaliações, anular pedidos (devolve o saldo e repõe o stock), pausar pedidos na hora e **Resumo** do dia no cabeçalho.
 
 A interface usa transições suaves em botões, chips, cartões e painéis (entrada em cascata, brilho ao pairar, resposta ao toque). Com **movimento reduzido** ativo no sistema, as animações são desligadas automaticamente.
 
@@ -137,7 +139,7 @@ Fora do horário, o botão *Pedir agora* fica desativado e a app passa a reserva
 
 ## Avaliações dos pratos
 
-Depois de um pedido entregue (`done`) aparece no histórico a opção de avaliar o prato. Cada aluno tem **uma avaliação por produto**, que pode editar; só avalia quem-teve um pedido `done` com esse produto (o servidor verifica e devolve `403 rating_forbidden` a quem nunca o pediu).
+Depois de um pedido entregue (`done`) aparece no histórico a opção de avaliar o prato. Cada aluno tem **uma avaliação por produto**, que pode editar; só avalia quem teve um pedido `done` com esse produto (o servidor verifica e devolve `403 rating_forbidden` a quem nunca o pediu).
 
 - Nota de **1 a 5 estrelas** e comentário curto opcional.
 - A média (uma casa decimal) e o número de avaliações aparecem no cartão e no detalhe do prato; vêm do `GET /api/menu`.
@@ -214,10 +216,14 @@ A app dos alunos pode ser instalada no ecrã principal e abre em ecrã completo 
 
 - **Android (Chrome):** abrir a app em `http(s)://…`, menu ⋮ → **Instalar app** (ou **Adicionar ao ecrã principal**). Confirmar que abre sem barra de endereço e com o ícone do Break+.
 - **iOS (Safari):** **Partilhar** → **Adicionar ao ecrã principal**. Abre a partir do ícone em ecrã completo.
-- O service worker e a instalação exigem `http://localhost` ou HTTPS; por `file://` a app funciona, mas sem cache offline.
+- O service worker e a instalação exigem `http://localhost` ou HTTPS; por `file://` a app não abre.
 - O zoom por pinch (e Ctrl+scroll) funciona nas duas apps, para quem precisa de ampliar o texto. Só o duplo-toque não amplia (`touch-action: manipulation`), e os campos de texto usam 16px para o iOS não ampliar sozinho ao focar.
 
-> O build calcula a versão da cache a partir dos ficheiros: qualquer alteração chega sozinha aos clientes antigos. Em `npm run dev` o service worker não é registado; para testar o modo offline usa `npm run build` e `npm run preview -- --port 8000`.
+> O build calcula a versão da cache a partir dos ficheiros: qualquer alteração chega sozinha aos clientes antigos. Em `npm run dev` o service worker não é registado; para testar o modo offline para o `npm run dev` e corre:
+>
+> ```sh
+> BREAKPLUS_API_URL=http://localhost:3000 npm run build && npm run preview -- --port 8000
+> ```
 
 ## Fotografia de perfil
 
@@ -263,6 +269,7 @@ index.html            app dos alunos
 manifest.webmanifest  nome, ícones e cores da PWA
 sw.js                 service worker: cache da app e base das notificações
 icons/                ícones da PWA (fonte: icons/icon-300.png)
+package.json          dependências e comandos das páginas (npm run dev, build, preview)
 vite.config.js        build das duas apps e do service worker
 src/                  código React
   common/             login (AuthGate.jsx, session.js), hooks e componentes das duas apps
@@ -286,6 +293,8 @@ vercel.json           build e pasta publicada na Vercel
 server/               API (ver server/README.md)
   src/student.js        rotas dos alunos: menu, horário, pedidos e avaliações
   src/terminal.js       rotas do balcão: fila, resumo, stock e moderação das avaliações
+  src/gifts.js          oferta de café: pagar, levantar e reembolso
+  src/product-images.js fotos dos produtos enviadas no terminal
   src/catalogue.js      envia o catálogo da BD (nome/preço/stock/alergénios/avaliações)
   src/update-products.js  atualiza/cria produtos na BD sem apagar dados (npm run products:update)
   src/reservations.js   regra da reserva não levantada (fila automática + no-show)
