@@ -2,6 +2,8 @@
 
 Auditoria feita a 30 de novembro de 2026 sobre o estado atual do projeto (inclui as correções pós-merge ainda sem commit). Lista segundo o PDF `Issues · matiomacedo_BreakPlus.pdf`: 19 issues fechadas (#1–5, #7–13, #15–21).
 
+> **Atualização de 13 de dezembro de 2026:** as duas apps foram reescritas em React (PR #43) e a coluna de evidência já aponta para os ficheiros novos em `src/`. A issue #14 também foi fechada (PR #42). A API tem agora 143 testes.
+
 **Resultado: 19/19 presentes.** As notas assinalam pormenores e limitações, não funcionalidades em falta.
 
 | Issue | Estado | Evidência no código / nota |
@@ -27,6 +29,8 @@ Auditoria feita a 30 de novembro de 2026 sobre o estado atual do projeto (inclui
 | #21 Escapar o texto vindo da API antes de o pôr no ecrã | ✅ | O React escapa todo o texto mostrado nas duas apps; não se usa `dangerouslySetInnerHTML` |
 
 ## Correções aplicadas depois do merge
+
+> Registo histórico de 30 de novembro: os ficheiros `terminal/js/` já não existem e a versão da cache passou a ser automática.
 
 O merge das quatro issues do colega tinha deixado o projeto estranho. Não era falta de código: eram estragos de conflito que impediam as apps de arrancar.
 

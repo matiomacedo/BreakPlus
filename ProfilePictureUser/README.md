@@ -4,7 +4,7 @@ Imagens usadas no avatar da app dos alunos (ecrã **Mais**).
 
 - O campo `avatar` do utilizador na base de dados guarda **um URL/path completo**
   (`/ProfilePictureUser/ana.svg`) **ou só o nome do ficheiro** (`ana.svg`).
-- O cliente (`js/ui.js`) completa nomes sem barra com `/ProfilePictureUser/`.
+- O cliente (`Avatar`, em `src/student/components.jsx`) completa nomes sem barra com `/ProfilePictureUser/`.
 - Formatos: SVG, PNG, JPG ou WebP. Para fotos reais, usa uma imagem quadrada
   (por exemplo 400×400) e substitui o ficheiro mantendo o mesmo nome, ou atualiza
   o campo `avatar` do utilizador.

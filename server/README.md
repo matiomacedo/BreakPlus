@@ -8,7 +8,7 @@ API Express + Mongoose para a app dos alunos (`/api/*`) e para o terminal do bar
 2. `cp .env.example .env` e preenche:
    - `MONGODB_URI`: a connection string.
    - `JWT_SECRET`: valor aleatório (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
-   - `CORS_ORIGINS`: de onde abres as páginas, ex.: `http://localhost:8000,http://localhost:5500`.
+   - `CORS_ORIGINS`: de onde abres as páginas, ex.: `http://localhost:8000` (porta do `npm run dev` na raiz).
 3. `npm install && npm run seed && npm run dev`
    - ⚠️ `npm run seed` **apaga** todas as coleções da base de dados indicada em `MONGODB_URI`.
    - `npm run create-staff` só acrescenta a conta do terminal (`bar@demo.pt` / `demo1234` / PIN `9999`, ou `-- <email> <nome> <password> <pin>`), sem apagar nada.
@@ -29,8 +29,9 @@ Os pedidos e os cancelamentos mexem no stock, no saldo e no histórico numa **tr
 
 | Quem | Rotas | Proteção |
 |---|---|---|
-| Alunos/docentes | `POST /api/auth/login`, `POST /api/auth/pin`, `GET /api/auth/me`, `GET /api/state`, `POST /api/orders`, `POST /api/orders/:id/cancel`, `GET /api/slots`, `POST /api/wallet/topup`, `GET /api/menu`, `GET /api/orders/mine`, `POST /api/ratings`, `GET /api/products/:id/ratings` | token de sessão (password + PIN) de um aluno/docente; `GET /api/auth/me` aceita qualquer papel |
-| Terminal | `GET /api/terminal/state`, `GET /api/terminal/summary?day=YYYY-MM-DD`, `POST /api/terminal/orders/:id/status`, `.../notify`, `.../cancel`, `POST /api/terminal/stock/:id`, `POST /api/terminal/paused`, `GET /api/terminal/ratings`, `POST /api/terminal/ratings/:id/visibility` | token de sessão de uma conta `staff` (outro papel → 403) |
+| Alunos/docentes | `POST /api/auth/login`, `POST /api/auth/pin`, `GET /api/auth/me`, `GET /api/state`, `POST /api/orders`, `POST /api/orders/:id/cancel`, `GET /api/slots`, `POST /api/wallet/topup`, `GET /api/menu`, `GET /api/orders/mine`, `POST /api/ratings`, `GET /api/products/:id/ratings`, `POST /api/gifts/lookup`, `POST /api/gifts`, `POST /api/gifts/:code/claim`, `POST /api/push/subscribe`, `.../unsubscribe`, `.../test`, `GET /api/push/status` | token de sessão (password + PIN) de um aluno/docente; `GET /api/auth/me` aceita qualquer papel |
+| Públicas | `GET /api/version` (commit em produção), `GET /api/push/public-key`, `GET /api/product-images/:name` | nenhuma |
+| Terminal | `GET /api/terminal/state`, `GET /api/terminal/menu`, `POST /api/terminal/products`, `PUT /api/terminal/products/:id`, `PUT /api/terminal/products/:id/active`, `POST /api/terminal/products/photo`, `GET /api/terminal/summary?day=YYYY-MM-DD`, `POST /api/terminal/orders/:id/status`, `.../notify`, `.../cancel`, `POST /api/terminal/stock/:id`, `POST /api/terminal/paused`, `GET /api/terminal/ratings`, `POST /api/terminal/ratings/:id/visibility` | token de sessão de uma conta `staff` (outro papel → 403) |
 | Tempo real | Socket.IO em `/socket.io/`: evento `changed` `{ type }` depois de cada escrita (a app volta a pedir o seu `/state`). Sala por aluno (só os seus pedidos/saldo) e sala do terminal (todos) | `auth: { token }` (sessão completa; contas `staff` entram na sala do terminal). Pedidos: `order` ao dono e ao terminal, `queue` (sem dados) aos outros |
 
 `:id` é o identificador único do pedido (`_id`). A senha mostrada ao aluno e no balcão (`ticket`) recomeça em 1 todos os dias (Europe/Lisbon), por isso repete-se entre dias e nunca é usada nas rotas.
@@ -80,6 +81,8 @@ src/terminal.js   rotas do terminal (sessão staff; regista quem fez cada ação
 src/realtime.js   Socket.IO: autenticação das ligações, salas e avisos de mudança
 src/orders.js     regras partilhadas: cancelar (reembolso + stock), fila, definições do bar
 src/reservations.js  reserva não levantada: entra na fila 10 min antes, cancela 30 min depois
+src/gifts.js      oferta de café: pagar, levantar e reembolso do que não foi levantado
+src/push.js       Web Push (chaves VAPID e envio aos dispositivos do aluno)
 src/summary.js    resumo diário do terminal (agregações, contas feitas na API)
 src/auth.js       hashes, tokens e middleware de sessão
 src/db.js         transações e verificação do replica set
@@ -88,6 +91,8 @@ src/product-images.js  serve as fotos dos produtos (enviadas: BD; do repositóri
 src/catalogue.js  completa a BD no arranque e envia os produtos ao aluno/terminal
 src/update-products.js  atualiza/cria produtos a partir de shared/data.js (npm run products:update)
 src/create-users.js  cria/atualiza as 3 contas IPVC sem apagar dados (npm run users:create)
+src/create-staff.js  cria uma conta do terminal (npm run create-staff)
+src/http.js, src/time.js  ajudantes: erros das rotas e hora de Lisboa
 src/models.js, src/seed.js
 ```
 
