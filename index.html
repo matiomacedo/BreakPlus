@@ -7,9 +7,9 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A101C">
   <meta name="description" content="Menu, pedidos e reservas do bar da ESTG. Saldo, senhas e avisos em tempo real.">
   <title>Break+ESTG</title>
-  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
-  <link rel="apple-touch-icon" href="icons/icon-maskable-512.png" sizes="512x512">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link vite-ignore rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link vite-ignore rel="apple-touch-icon" href="/icons/icon-maskable-512.png" sizes="512x512">
+  <link vite-ignore rel="manifest" href="/manifest.webmanifest">
   <meta name="application-name" content="Break+ESTG">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,18 +19,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="shared/tokens.css">
-  <link rel="stylesheet" href="shared/boot.css">
-  <link rel="stylesheet" href="shared/buttons.css">
-  <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/boot.css">
+  <link rel="stylesheet" href="/shared/buttons.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/auth.css">
 </head>
 <body>
 
   <!-- Carregamento inicial: fica visível até a sessão e o estado estarem prontos. -->
-  <div class="boot" id="boot" role="status" aria-live="polite">
-    <span class="boot-spinner" aria-hidden="true"></span>
-    <span id="boot-msg">A ligar…</span>
+  <div id="root">
+    <div class="boot" id="boot" role="status" aria-live="polite">
+      <span class="boot-spinner" aria-hidden="true"></span>
+      <span id="boot-msg">A ligar…</span>
+    </div>
   </div>
 
   <!-- Ícones (sprite SVG). Para adicionar um ícone: novo <symbol> + <use href="#i-nome"> -->
@@ -52,142 +54,6 @@
     </defs>
   </svg>
 
-  <!-- Aviso global de falta de ligação (a app continua a abrir graças ao service worker) -->
-  <div class="offline-note" id="offline-note" role="status" aria-live="polite" hidden>
-    <svg class="ic"><use href="#i-wifi-off"/></svg>
-    <span><b>Sem ligação</b> · a mostrar os últimos dados</span>
-  </div>
-
-  <div class="app">
-
-    <!-- Topo (sempre visível) -->
-    <header class="top">
-      <div class="logo-wrap">
-        <picture>
-          <source srcset="images/logo-break-estg-dark.png" media="(prefers-color-scheme: dark)">
-          <img class="logo" src="images/logo-break-estg.png" alt="Break+ ESTG" width="119" height="41">
-        </picture>
-      </div>
-      <div class="bal">
-        <div><small>Saldo</small><span id="balance"></span></div>
-        <button class="add" data-action="go" data-view="wallet" aria-label="Carregar saldo">
-          <svg class="ic"><use href="#i-plus"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- Vista: Bar -->
-    <section class="view" id="view-bar">
-      <p class="sub">SAS - IPVC</p>
-      <h1><span class="soft">Olá,</span> <span id="greet-name"></span></h1>
-
-      <div class="cap">
-        <span class="dot"></span>
-        <div class="cap-main"><b id="bar-name"></b><small id="bar-hours"></small></div>
-        <span class="cap-wait" id="bar-wait"></span>
-      </div>
-
-      <div class="paused-note" id="paused-note" hidden>
-        <b>Pedidos na hora em pausa</b>
-        <span>O bar está com muita fila. Podes continuar a reservar para mais tarde.</span>
-      </div>
-
-      <div class="ticket" id="ticket-banner">
-        <i><svg class="ic"><use href="#i-bell"/></svg></i>
-        <div><strong id="ticket-title"></strong><span id="ticket-sub"></span></div>
-        <button data-action="show-ticket">Ver senha</button>
-      </div>
-
-      <div class="resv-banner" id="resv-banner" hidden>
-        <i><svg class="ic"><use href="#i-calendar"/></svg></i>
-        <div><small>Próxima reserva</small><strong id="resv-title"></strong><span id="resv-sub"></span></div>
-        <button data-action="show-ticket">Ver senha</button>
-      </div>
-
-      <div class="list-bar">
-        <div><b id="menu-count"></b><small id="menu-filters"></small></div>
-        <button class="fbtn" data-action="open-filters" aria-haspopup="dialog">
-          <svg class="ic"><use href="#i-sliders"/></svg>Filtros<span class="n" id="filters-badge"></span>
-        </button>
-      </div>
-
-      <div class="list" id="menu-list"></div>
-    </section>
-
-    <!-- Outras vistas: o conteúdo é gerado em js/ui.js -->
-    <section class="view" id="view-orders" hidden><h1 class="view-title">Pedidos</h1><div class="body"></div></section>
-    <section class="view" id="view-wallet" hidden><h1 class="view-title">Saldo</h1><div class="body"></div></section>
-    <section class="view" id="view-more" hidden><h1 class="view-title">Mais</h1><div class="body"></div></section>
-  </div>
-
-  <!-- Bandeja do carrinho (aparece quando há itens) -->
-  <div class="tray" id="tray">
-    <div><span id="tray-count"></span><small id="tray-total"></small></div>
-    <button class="cta" data-action="open-cart">Ver pedido</button>
-  </div>
-
-  <!-- Navegação inferior (a ordem dos botões tem de bater com VIEWS em js/ui.js) -->
-  <nav class="nav" id="nav">
-    <div class="nav-inner">
-      <i class="nav-ind" aria-hidden="true"></i>
-      <button data-action="go" data-view="bar" class="on" aria-current="page"><span><svg class="ic"><use href="#i-coffee"/></svg></span>Bar</button>
-      <button data-action="go" data-view="orders"><span><svg class="ic"><use href="#i-receipt"/></svg></span>Pedidos</button>
-      <button data-action="go" data-view="wallet"><span><svg class="ic"><use href="#i-wallet"/></svg></span>Saldo</button>
-      <button data-action="go" data-view="more"><span><svg class="ic"><use href="#i-dots"/></svg></span>Mais</button>
-    </div>
-  </nav>
-
-  <!-- Painel deslizante (filtros, carrinho, detalhes, senha) e aviso -->
-  <div class="sheet" id="sheet" aria-hidden="true"><div class="pane" id="pane" role="dialog" aria-modal="true"></div></div>
-  <div class="toast" id="toast" role="status"></div>
-
-  <!-- Login: email + password, depois PIN do cartão (keypad 0–9). Lógica em js/auth.js -->
-  <div class="auth" id="auth" hidden>
-    <div class="auth-card">
-      <picture>
-        <source srcset="images/logo-break-estg-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="logo" src="images/logo-break-estg.png" alt="Break+ ESTG" width="119" height="41">
-      </picture>
-
-      <form class="auth-step" id="auth-s1" autocomplete="on">
-        <h1>Entrar</h1>
-        <p>Usa a tua conta do IPVC.</p>
-        <input class="auth-field" id="auth-email" type="email" placeholder="Email" autocomplete="username" required>
-        <input class="auth-field" id="auth-pass" type="password" placeholder="Password" autocomplete="current-password" required>
-        <button class="auth-btn" type="submit">Continuar</button>
-      </form>
-
-      <div class="auth-step" id="auth-s2" hidden>
-        <h1 id="auth-hello">Olá</h1>
-        <p>Introduz o PIN do cartão da escola.</p>
-        <div class="pin-dots" id="pin-dots" aria-label="PIN"><i></i><i></i><i></i><i></i></div>
-        <div class="keypad" id="auth-keypad">
-          <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
-          <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
-          <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-          <button class="spacer" tabindex="-1" aria-hidden="true"></button>
-          <button data-key="0">0</button>
-          <button class="back" data-key="back" aria-label="Apagar"><svg class="ic" aria-hidden="true"><use href="#i-backspace"></use></svg></button>
-        </div>
-        <button class="auth-link" id="auth-back" type="button">Usar outra conta</button>
-      </div>
-
-      <div class="auth-err" id="auth-err" role="alert"></div>
-      <button class="auth-link" id="auth-retry" type="button" hidden>Tentar outra vez</button>
-    </div>
-  </div>
-
-  <!-- Ordem importa: dados partilhados → store → estado → UI → eventos -->
-  <script src="js/config.js"></script>
-  <script src="shared/data.js"></script>
-  <script src="shared/util.js"></script>
-  <script src="shared/api.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/notifications.js"></script>
-  <script src="js/pwa.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="/src/student/main.jsx"></script>
 </body>
 </html>

@@ -7,12 +7,15 @@
      para as subscrições guardadas (ver server/src/push.js e o handler `push`
      em sw.js). `syncPush()` cria/renova essa subscrição.
    - No telemóvel, `new Notification()` não é permitido: é o service worker
-     que mostra a notificação (por isso js/pwa.js regista o sw.js).
-   - Respeita state.prefs.notifications (guardada em localStorage; ver
-     js/state.js). A permissão é pedida a partir de um gesto do utilizador.
+     que mostra a notificação (por isso pwa.js regista o sw.js).
+   - Só se usa com a preferência `notifications` ligada (ver prefs.js). A
+     permissão é pedida a partir de um gesto do utilizador.
    ========================================================================== */
 
-const Notifications = (() => {
+import { requestJson } from '../../shared/api.js';
+import { session } from './store.js';
+
+export const Notifications = (() => {
   const supported = () => typeof window !== 'undefined' && 'Notification' in window;
   const permission = () => (supported() ? Notification.permission : 'unsupported');
   const needsPermission = () => permission() === 'default';
@@ -108,7 +111,7 @@ const Notifications = (() => {
    * continuam a funcionar.
    */
   async function syncPush() {
-    if (!pushSupported() || !state.prefs.notifications || permission() !== 'granted') return false;
+    if (!pushSupported() || permission() !== 'granted') return false;
     const registration = await pushRegistration();
     if (!registration || !registration.pushManager) return false;
 
@@ -132,7 +135,7 @@ const Notifications = (() => {
         });
       }
 
-      const saved = await Auth.api('/api/push/subscribe', { subscription: sub.toJSON() });
+      const saved = await session.api('/api/push/subscribe', { subscription: sub.toJSON() });
       return !!(saved && saved.ok);
     } catch {
       return false;
@@ -146,7 +149,7 @@ const Notifications = (() => {
       const registration = await pushRegistration();
       const sub = registration && await registration.pushManager.getSubscription();
       if (!sub) return;
-      await Auth.api('/api/push/unsubscribe', { endpoint: sub.endpoint });
+      await session.api('/api/push/unsubscribe', { endpoint: sub.endpoint });
       await sub.unsubscribe();
     } catch {
       // Sem rede: fica para a próxima sincronização.
@@ -154,8 +157,8 @@ const Notifications = (() => {
   }
 
   /** Texto para a linha das preferências (ecrã "Mais"). */
-  function statusHint() {
-    if (!state.prefs.notifications) return 'Desativados';
+  function statusHint(enabled) {
+    if (!enabled) return 'Desativados';
     if (!supported()) return 'Este dispositivo não suporta notificações';
     switch (permission()) {
       case 'granted': return 'Pedido pronto, senha chamada e anulações — mesmo com a app fechada';
@@ -164,5 +167,5 @@ const Notifications = (() => {
     }
   }
 
-  return { supported, permission, needsPermission, requestPermission, show, syncPush, stopPush, statusHint };
+  return { needsPermission, requestPermission, show, syncPush, stopPush, statusHint };
 })();

@@ -29,13 +29,7 @@
    sempre a mesma. Corre também em Node (require) para os testes.
    ========================================================================== */
 
-(function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.QueueEngine = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  'use strict';
-
+const QueueEngine = (() => {
   /* Constantes ajustáveis. Mexer aqui muda o comportamento da fila. */
   const TUNING = {
     agingLinear: 9,          // pontos por minuto de espera
@@ -375,4 +369,6 @@
   }
 
   return { TUNING, CONTEXT_LABEL, contextAt, profileOf, rankOrders, groupBatches, sort };
-});
+})();
+
+export default QueueEngine;

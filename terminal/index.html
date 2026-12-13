@@ -1,32 +1,29 @@
 <!DOCTYPE html>
-<!-- data-base: as fotos e o logo estão na pasta acima (../images/) -->
-<html lang="pt" data-base="../">
+<html lang="pt">
 <head>
   <meta charset="utf-8">
-  <!-- Aberto como ".../terminal" (sem "/" no fim), os caminhos relativos (css/, js/, ../shared/) apontam para
-       a raiz: o terminal.css dá 404 e carrega o JS da app dos alunos. Alguns servidores (ex.: `npx serve`)
-       não redirecionam sozinhos, por isso acrescenta-se a "/" antes de carregar qualquer CSS ou JS. -->
-  <script>if (!/(\/|\.html?)$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F5F7">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A101C">
   <title>Break+ Terminal · Bar Central ESTG</title>
-  <link rel="icon" href="../icons/terminal-icon-maskable-512.png" sizes="any">
+  <link vite-ignore rel="icon" href="/icons/terminal-icon-maskable-512.png" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../shared/tokens.css">
-  <link rel="stylesheet" href="../shared/boot.css">
-  <link rel="stylesheet" href="../shared/buttons.css">
-  <link rel="stylesheet" href="../css/auth.css">
-  <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="/shared/tokens.css">
+  <link rel="stylesheet" href="/shared/boot.css">
+  <link rel="stylesheet" href="/shared/buttons.css">
+  <link rel="stylesheet" href="/css/auth.css">
+  <link rel="stylesheet" href="/terminal/css/terminal.css">
 </head>
 <body>
 
   <!-- Carregamento inicial: fica visível até o estado do bar chegar do servidor. -->
-  <div class="boot" id="boot" role="status" aria-live="polite">
-    <span class="boot-spinner" aria-hidden="true"></span>
-    <span id="boot-msg">A ligar ao bar…</span>
+  <div id="root">
+    <div class="boot" id="boot" role="status" aria-live="polite">
+      <span class="boot-spinner" aria-hidden="true"></span>
+      <span id="boot-msg">A ligar ao bar…</span>
+    </div>
   </div>
 
   <!-- Ícones (sprite SVG). Para adicionar um ícone: novo <symbol> + <use href="#i-nome"> -->
@@ -61,235 +58,6 @@
     </defs>
   </svg>
 
-  <!-- ===== Barra de topo ===== -->
-  <header class="topbar">
-    <div class="brand">
-      <picture>
-        <source srcset="../images/logo-break-estg-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="logo" src="../images/logo-break-estg.png" alt="Break+ ESTG" width="119" height="41">
-      </picture>
-      <div class="brand-text">
-        <span class="pos-tag">POS Balcão</span>
-        <small><span class="live-dot"></span>Bar Central ESTG</small>
-      </div>
-    </div>
-
-    <div class="metrics" aria-label="Indicadores do turno">
-      <div class="metric"><span>Fila ativa</span><b id="m-queue">–</b></div>
-      <div class="metric"><span>Tempo médio</span><b id="m-avg">–</b></div>
-      <div class="metric"><span>Hora</span><b id="m-clock">–</b></div>
-    </div>
-
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Secções do terminal">
-      <i class="tab-thumb" aria-hidden="true"></i>
-      <button class="tab on" role="tab" data-act="tab" data-tab="orders" aria-selected="true">
-        <svg class="ic"><use href="#i-receipt"/></svg><span class="tab-label">Pedidos</span><span class="badge" id="b-orders">0</span>
-      </button>
-      <button class="tab" role="tab" data-act="tab" data-tab="reservations" aria-selected="false">
-        <svg class="ic"><use href="#i-calendar"/></svg><span class="tab-label">Reservas</span><span class="badge" id="b-resv">0</span>
-      </button>
-      <button class="tab" role="tab" data-act="tab" data-tab="stock" aria-selected="false">
-        <svg class="ic"><use href="#i-package"/></svg><span class="tab-label">Stock</span><span class="badge" id="b-stock" hidden>0</span>
-      </button>
-      <button class="tab" role="tab" data-act="tab" data-tab="ratings" aria-selected="false">
-        <svg class="ic"><use href="#i-star"/></svg><span class="tab-label">Avaliações</span>
-      </button>
-    </nav>
-
-    <div class="actions">
-      <div class="terminal-id"><b>Terminal Balcão 1</b><small id="staff-name">Operacional</small></div>
-      <button class="btn soft" id="summary-btn" data-act="summary" title="Resumo do dia">
-        <svg class="ic"><use href="#i-history"/></svg><span>Resumo</span>
-      </button>
-      <button class="btn soft" id="pause-btn" data-act="pause" title="Pausar pedidos na hora">
-        <svg class="ic"><use href="#i-pause"/></svg><span id="pause-label">Pausar</span>
-      </button>
-      <button class="btn soft icon" data-act="fullscreen" title="Ecrã completo" aria-label="Ecrã completo">
-        <svg class="ic"><use href="#i-maximize"/></svg>
-      </button>
-      <button class="btn soft icon" data-act="logout" title="Terminar sessão" aria-label="Terminar sessão">
-        <svg class="ic"><use href="#i-logout"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <!-- Aviso permanente quando não há ligação ao servidor -->
-  <div class="pause-strip conn-strip" id="conn-strip" role="alert" hidden>
-    <svg class="ic"><use href="#i-ban"/></svg>
-    <span id="conn-msg"></span>
-  </div>
-
-  <!-- Aviso permanente quando o bar está em pausa -->
-  <div class="pause-strip" id="pause-strip" hidden>
-    <svg class="ic"><use href="#i-pause"/></svg>
-    <span><b>Pedidos na hora em pausa.</b> Os alunos só conseguem reservar para mais tarde.</span>
-    <button class="btn light" data-act="pause">Retomar pedidos</button>
-  </div>
-
-  <main class="main">
-
-    <!-- ===== Pedidos ===== -->
-    <section class="view orders-layout" id="view-orders">
-      <div class="col-main">
-        <div class="panel head">
-          <svg class="ic xl accent"><use href="#i-zap"/></svg>
-          <div class="head-text">
-            <h1>Fila de produção</h1>
-          </div>
-        </div>
-        <div class="stack" id="queue"></div>
-      </div>
-      <aside class="col-side" id="history"></aside>
-    </section>
-
-    <!-- ===== Reservas ===== -->
-    <section class="view" id="view-reservations" hidden>
-      <div class="panel head">
-        <svg class="ic xl accent"><use href="#i-calendar"/></svg>
-        <div class="head-text">
-          <h1>Reservas</h1>
-        </div>
-      </div>
-      <div id="resv-list"></div>
-    </section>
-
-    <!-- ===== Stock + Produtos ===== -->
-    <section class="view" id="view-stock" hidden>
-      <div class="panel head">
-        <svg class="ic xl accent"><use href="#i-package"/></svg>
-        <div class="head-text">
-          <h1>Stock do balcão</h1>
-        </div>
-        <div class="legend" id="stock-summary"></div>
-      </div>
-      <div class="stock-grid" id="stock-products-grid"></div>
-    </section>
-
-    <!-- ===== Avaliações ===== -->
-    <section class="view" id="view-ratings" hidden>
-      <div class="panel head">
-        <svg class="ic xl accent"><use href="#i-star"/></svg>
-        <div class="head-text">
-          <h1>Avaliações</h1>
-        </div>
-      </div>
-      <div class="rating-grid" id="ratings-list"></div>
-    </section>
-
-    <footer class="foot">
-      <span>Dados ligados à base de dados do servidor.</span>
-    </footer>
-  </main>
-
-  <!-- Aviso (toast) -->
-  <div class="toast" id="toast" role="status" aria-live="polite">
-    <span class="toast-icon"><svg class="ic"><use href="#i-check-circle"/></svg></span>
-    <div><b id="toast-title"></b><span id="toast-msg"></span></div>
-  </div>
-
-  <!-- Botão flutuante: criar produto (só Stock) -->
-  <button class="fab-add-product" id="fab-add-product" type="button" data-act="product-new" title="Criar novo produto" aria-label="Criar novo produto">
-    <svg class="ic"><use href="#i-plus"/></svg>
-  </button>
-
-  <!-- Modal produto -->
-  <div class="modal" id="product-modal" aria-hidden="true">
-    <div class="modal-card product-modal-card" role="dialog" aria-modal="true" aria-labelledby="product-form-title">
-      <div class="product-form-title">
-        <h2 id="product-form-title">Novo produto</h2>
-        <button class="btn ghost" type="button" data-act="product-close">Fechar</button>
-      </div>
-      <form id="product-form" class="product-form">
-        <label>Nome<input id="product-name" required maxlength="100" autocomplete="off"></label>
-        <label>Preço (€)<input id="product-price" required type="number" min="0.01" step="0.01"></label>
-        <label>Categoria<select id="product-category"><option value="">Sem categoria</option></select></label>
-        <label>Foto<select id="product-photo"><option value="">Sem foto</option></select></label>
-        <label class="product-form-wide">Enviar nova foto<input id="product-photo-file" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG ou WebP, até 5 MB.</small></label>
-        <label class="product-form-wide">Descrição<textarea id="product-description" maxlength="1000" rows="3"></textarea></label>
-        <fieldset class="product-form-wide"><legend>Períodos</legend><div class="product-checks" id="product-periods"></div></fieldset>
-        <fieldset class="product-form-wide"><legend>Alergénios</legend><div class="product-checks allergens" id="product-allergens"></div></fieldset>
-        <div class="product-form-actions product-form-wide">
-          <button type="button" class="btn ghost" data-act="product-close">Cancelar</button>
-          <button type="submit" class="btn primary" id="product-save">Guardar produto</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Confirmação (cancelar / anular) -->
-  <div class="modal" id="modal" aria-hidden="true">
-    <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
-      <h2 id="modal-title"></h2>
-      <p id="modal-text"></p>
-      <div class="modal-actions">
-        <button class="btn ghost" data-act="modal-close">Voltar</button>
-        <button class="btn danger" id="modal-ok" data-act="modal-ok"></button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Resumo do dia: abre por cima da fila, que continua a correr e a atualizar por trás. -->
-  <div class="summary" id="summary" aria-hidden="true" hidden>
-    <div class="summary-sheet" role="dialog" aria-modal="true" aria-labelledby="summary-title">
-      <header class="summary-head">
-        <div>
-          <span class="cl">Fecho do turno</span>
-          <h2 id="summary-title">Resumo do dia</h2>
-        </div>
-        <div class="summary-tools">
-          <label class="summary-date"><span>Dia</span><input type="date" id="summary-day"></label>
-          <button class="btn soft" data-act="summary-close">Fechar</button>
-        </div>
-      </header>
-      <div class="summary-body" id="summary-body" aria-live="polite"></div>
-    </div>
-  </div>
-
-  <!-- Login das funcionárias: email + password, depois PIN (mesmo login da app). Lógica em ../js/auth.js -->
-  <div class="auth" id="auth" hidden>
-    <div class="auth-card">
-      <picture>
-        <source srcset="../images/logo-break-estg-dark.png" media="(prefers-color-scheme: dark)">
-        <img class="logo" src="../images/logo-break-estg.png" alt="Break+ ESTG" width="119" height="41">
-      </picture>
-
-      <form class="auth-step" id="auth-s1" autocomplete="on">
-        <h1>Entrar</h1>
-        <p>Terminal do bar · usa a tua conta de funcionária.</p>
-        <input class="auth-field" id="auth-email" type="email" placeholder="Email" autocomplete="username" required>
-        <input class="auth-field" id="auth-pass" type="password" placeholder="Password" autocomplete="current-password" required>
-        <button class="auth-btn" type="submit">Continuar</button>
-      </form>
-
-      <div class="auth-step" id="auth-s2" hidden>
-        <h1 id="auth-hello">Olá</h1>
-        <p>Introduz o teu PIN.</p>
-        <div class="pin-dots" id="pin-dots" aria-label="PIN"><i></i><i></i><i></i><i></i></div>
-        <div class="keypad" id="auth-keypad">
-          <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
-          <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
-          <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-          <button class="spacer" tabindex="-1" aria-hidden="true"></button>
-          <button data-key="0">0</button>
-          <button class="back" data-key="back" aria-label="Apagar"><svg class="ic" aria-hidden="true"><use href="#i-backspace"></use></svg></button>
-        </div>
-        <button class="auth-link" id="auth-back" type="button">Usar outra conta</button>
-      </div>
-
-      <div class="auth-err" id="auth-err" role="alert"></div>
-      <button class="auth-link" id="auth-retry" type="button" hidden>Tentar outra vez</button>
-    </div>
-  </div>
-
-  <!-- Ordem: config → partilhados → auth → UI (showConnection/toast) → store → app -->
-  <script src="../js/config.js"></script>
-  <script src="../shared/data.js"></script>
-  <script src="../shared/queue.js"></script>
-  <script src="../shared/util.js"></script>
-  <script src="../shared/api.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="/src/terminal/main.jsx"></script>
 </body>
 </html>

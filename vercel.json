@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/build-config.js",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "headers": [
     {
@@ -40,12 +40,6 @@
     },
     {
       "source": "/terminal/index.html",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
-      ]
-    },
-    {
-      "source": "/js/config.js",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, must-revalidate" }
       ]

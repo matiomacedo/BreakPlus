@@ -35,12 +35,12 @@ npm run create-staff       # conta do terminal, se não existir
 npm run dev
 ```
 
-Depois, na **raiz** do projeto, servir as páginas (`python -m http.server 8000` ou Live Server) e abrir:
+Depois, na **raiz** do projeto, correr `npm install` e `npm run dev`, e abrir:
 
 - app dos alunos: `http://localhost:8000/`
 - terminal: `http://localhost:8000/terminal/`
 
-`CORS_ORIGINS` no `server/.env` tem de incluir a origem exata das páginas, sem `/` no fim (ex.: `http://localhost:8000`). Se usares a API da Render em vez da local, reinicia o Render depois de alterar essa variável. Após mudanças no frontend, faz **hard reload** para apanhar o cache novo do service worker.
+`CORS_ORIGINS` no `server/.env` tem de incluir a origem exata das páginas, sem `/` no fim (ex.: `http://localhost:8000`). Se usares a API da Render em vez da local, reinicia o Render depois de alterar essa variável.
 
 ## Percurso de teste curto (avaliadores)
 
@@ -86,5 +86,4 @@ O detalhe issue a issue (com evidência no código) está em `FEITO.MD`.
 - As **preferências alimentares são guardadas no dispositivo**, por conta, não na conta do servidor. Os filtros ativos cobrem vegetariano, **Sem glúten** e **Sem lactose**; os restantes alergénios aparecem no detalhe mas não têm filtro próprio.
 - As **reservas são só para o dia de hoje** e a regra de não levantamento cancela apenas pedidos ainda `reserved` ou `received`; se o balcão já começou a preparar, não cancela.
 - **Não há testes automatizados de frontend.** Os testes Playwright eram opcionais na issue e não foram incluídos; o checklist acima é o artefacto de validação da Fase 3. A automação existente cobre a API (`node --test --test-concurrency=1 server/test/*.test.js`).
-- No iPhone, o Web Push com a app fechada exige instalar a PWA no ecrã principal (iOS 16.4+). Alterações no frontend precisam de **hard reload** por causa do service worker.
-- `dist/` é gerado no build da Vercel; alterações locais em `sw.js`/`config.js` só chegam ao deploy depois de recompilar.
+- No iPhone, o Web Push com a app fechada exige instalar a PWA no ecrã principal (iOS 16.4+).
