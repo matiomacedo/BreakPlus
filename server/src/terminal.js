@@ -58,6 +58,11 @@ function productValues(body = {}) {
   };
 }
 
+/** Apaga da BD uma foto enviada que nenhum produto usa (a mesma foto pode ser escolhida em vários). */
+async function removeUnusedPhoto(photo) {
+  if (photo && !await Product.exists({ photo })) await ProductImage.deleteOne({ name: photo.replace('/api/product-images/', '') });
+}
+
 /** Pedido para o terminal: sem o id do utilizador; nome/função vêm da conta atual (com fallback histórico). */
 const terminalOrder = (o) => {
   const { user, ...rest } = o.toObject();
@@ -108,10 +113,12 @@ function terminalRouter() {
   r.put('/products/:id', wrap(async (req, res) => {
     const itemId = toInt(req.params.id);
     if (itemId === null || itemId <= 0) throw fail('product', {}, 404);
+    const before = await Product.findOne({ itemId }).select('photo').lean();
     const product = await Product.findOneAndUpdate(
       { itemId }, { $set: productValues(req.body) }, { new: true, runValidators: true },
     );
     if (!product) throw fail('not_found', {}, 404);
+    if (before.photo !== product.photo) await removeUnusedPhoto(before.photo);
     realtime.barChanged('products');
     res.json({ ok: true, product: productOut(product) });
   }));

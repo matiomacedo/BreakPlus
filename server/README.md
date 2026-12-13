@@ -102,7 +102,7 @@ Na raiz do projeto, para correr tudo de uma vez (sem paralelismo, porque alguns 
 node --test --test-concurrency=1 server/test/*.test.js
 ```
 
-Ficheiros de teste (142 no total): `student.test.js` (menu da BD, `closed`, ratings: 403 e segunda
+Ficheiros de teste (143 no total): `student.test.js` (menu da BD, `closed`, ratings: 403 e segunda
 avaliação), `terminal.test.js` (`/summary` e moderação das avaliações), `reservations.test.js` (fila
 automática e reembolso), `realtime.test.js`, `server.test.js`, `gift.test.js`, `queue.test.js` e os
 restantes módulos. O relógio é fixado às 10:00 de Lisboa nos testes que dependem do horário.

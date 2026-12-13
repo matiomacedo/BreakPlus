@@ -138,6 +138,23 @@ test('criar produtos ao mesmo tempo dá um id diferente a cada um', async () => 
   assert.equal(new Set(created.map((r) => r.body.product.itemId)).size, 4);
 });
 
+test('trocar a foto de um produto apaga a antiga, exceto se outro produto a usar', async () => {
+  const { ProductImage } = require('../src/models');
+  const names = ['a.png', 'b.png'];
+  await ProductImage.create(names.map((name) => ({ name, mime: 'image/png', data: Buffer.from('x') })));
+  const [a, b] = names.map((name) => `/api/product-images/${name}`);
+  const edit = (id, photo) => terminal(`/products/${id}`, { method: 'PUT', body: { name: 'P', price: 1, photo } });
+  const stored = async () => (await ProductImage.find().sort('name')).map((image) => image.name);
+
+  await edit(1, a); await edit(2, a);
+  await edit(1, b);
+  assert.deepEqual(await stored(), ['a.png', 'b.png']);       // o produto 2 ainda usa a antiga
+  await edit(2, b);
+  assert.deepEqual(await stored(), ['b.png']);
+  await edit(2, b);
+  assert.deepEqual(await stored(), ['b.png']);                // editar sem trocar a foto não apaga nada
+});
+
 test('as fotos enviadas ficam na base de dados e nunca se substituem', async () => {
   const { ProductImage } = require('../src/models');
   const png = (extra) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from(extra)]);
