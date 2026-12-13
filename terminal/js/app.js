@@ -187,7 +187,7 @@ document.addEventListener('submit', (event) => {
     };
     const photoFile = $('#product-photo-file').files[0];
     if (photoFile) {
-      const uploaded = await Store.uploadProductPhoto(photoFile, payload.name);
+      const uploaded = await Store.uploadProductPhoto(photoFile);
       if (writeFailed(uploaded)) return writeError();
       payload.photo = uploaded.photo;
     }

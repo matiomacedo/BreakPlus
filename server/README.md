@@ -12,7 +12,7 @@ API Express + Mongoose para a app dos alunos (`/api/*`) e para o terminal do bar
 3. `npm install && npm run seed && npm run dev`
    - ⚠️ `npm run seed` **apaga** todas as coleções da base de dados indicada em `MONGODB_URI`.
    - `npm run create-staff` só acrescenta a conta do terminal (`bar@demo.pt` / `demo1234` / PIN `9999`, ou `-- <email> <nome> <password> <pin>`), sem apagar nada.
-   - `npm run users:create` cria/atualiza as três contas IPVC de teste sem apagar saldos nem pedidos (credenciais em `docs/testes.md`).
+   - `npm run users:create` cria as três contas IPVC de teste que faltem; nas existentes não mexe em password, PIN, saldo nem pedidos (credenciais em `docs/testes.md`).
 4. Testar: `curl localhost:3000/api/version`. O terminal usa o login de uma conta com o papel `staff` (o seed cria `bar@demo.pt` / `demo1234` / PIN `9999`).
 
 5. Atualizar/Adicionar Produtos: Para atualizar ou adicionar produtos a partir de shared/data.js sem apagar pedidos, utilizadores ou outras coleções, executa npm run products:update na pasta server. O stock dos produtos existentes é preservado; produtos novos começam com stock 20, salvo se shared/data.js definir outro valor.
@@ -45,6 +45,9 @@ Os pedidos e os cancelamentos mexem no stock, no saldo e no histórico numa **tr
 `stock`, `allergens`, `ratingAverage` e `ratingCount`; as duas apps leem daqui, não do `ITEMS` local.
 `npm run products:update` atualiza/cria esses produtos na BD a partir de `shared/data.js` sem apagar
 contas, pedidos nem stock (o `npm run seed`, sim, apaga tudo).
+
+As fotos enviadas no terminal (`POST /api/terminal/products/photo`, até 5 MB) ficam na coleção `ProductImage`
+e são servidas em `GET /api/product-images/:name`, por isso mantêm-se depois de um deploy ou reinício.
 
 `POST /api/orders` com `type: "now"` só é aceite entre `BAR.open` e `BAR.close` (Europe/Lisboa);
 fora do horário devolve `400 closed`. Reservas não são afetadas por essa regra.
@@ -81,6 +84,7 @@ src/summary.js    resumo diário do terminal (agregações, contas feitas na API
 src/auth.js       hashes, tokens e middleware de sessão
 src/db.js         transações e verificação do replica set
 src/shared-data.js  lê shared/data.js (semente dos produtos e regras das reservas)
+src/product-images.js  serve as fotos dos produtos (enviadas: BD; do repositório: images/)
 src/catalogue.js  completa a BD no arranque e envia os produtos ao aluno/terminal
 src/update-products.js  atualiza/cria produtos a partir de shared/data.js (npm run products:update)
 src/create-users.js  cria/atualiza as 3 contas IPVC sem apagar dados (npm run users:create)
@@ -98,7 +102,7 @@ Na raiz do projeto, para correr tudo de uma vez (sem paralelismo, porque alguns 
 node --test --test-concurrency=1 server/test/*.test.js
 ```
 
-Ficheiros de teste (132 no total): `student.test.js` (menu da BD, `closed`, ratings: 403 e segunda
+Ficheiros de teste (142 no total): `student.test.js` (menu da BD, `closed`, ratings: 403 e segunda
 avaliação), `terminal.test.js` (`/summary` e moderação das avaliações), `reservations.test.js` (fila
 automática e reembolso), `realtime.test.js`, `server.test.js`, `gift.test.js`, `queue.test.js` e os
 restantes módulos. O relógio é fixado às 10:00 de Lisboa nos testes que dependem do horário.

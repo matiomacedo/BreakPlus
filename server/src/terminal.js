@@ -1,10 +1,8 @@
 /* Rotas do terminal do bar (montadas em /api/terminal). Exigem sessão de uma funcionária
    (papel "staff", mesmo login em 2 passos da app). Cada ação fica registada com o nome dela. */
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
 const { randomUUID } = require('crypto');
-const { Product, Order, Rating } = require('./models');
+const { Product, Order, Rating, ProductImage } = require('./models');
 const { fail, wrap } = require('./http');
 const { productOut } = require('./catalogue');
 const { barSettings, queueStats, findOrder, pushAction, ticketOf, cancelOrder, USER_FIELDS, currentCustomer } = require('./orders');
@@ -13,7 +11,6 @@ const { staffAuth } = require('./auth');
 const realtime = require('./realtime');
 const { daySummary } = require('./summary');
 const { sweepReservations } = require('./reservations');
-const { PRODUCT_IMAGES_DIR } = require('./product-images');
 const { loadSharedData } = require('./shared-data');
 
 const NEXT = { received: 'preparing', preparing: 'ready', ready: 'done' };
@@ -76,8 +73,6 @@ function terminalRouter() {
   r.use(staffAuth);
 
   r.post('/products/photo', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), wrap(async (req, res) => {
-    const name = req.get('x-product-name');
-    if (typeof name !== 'string' || !name.trim()) throw fail('product_name');
     const mime = req.get('content-type');
     const formats = {
       'image/jpeg': { ext: 'jpg', valid: (data) => data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff },
@@ -87,16 +82,9 @@ function terminalRouter() {
     const format = formats[mime];
     if (!format || !Buffer.isBuffer(req.body) || !format.valid(req.body)) throw fail('product_photo');
 
-    const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'produto';
-    // Sufixo único: dois produtos com nomes parecidos nunca partilham (nem substituem) a mesma foto.
-    const filename = `${slug}-${randomUUID().slice(0, 8)}.${format.ext}`;
-    await fs.promises.mkdir(PRODUCT_IMAGES_DIR, { recursive: true });
-    const target = path.join(PRODUCT_IMAGES_DIR, filename);
-    const temporary = path.join(PRODUCT_IMAGES_DIR, `.${filename}.${randomUUID()}.tmp`);
-    await fs.promises.writeFile(temporary, req.body, { flag: 'wx' });
-    await fs.promises.rename(temporary, target);
-    res.json({ ok: true, photo: `/api/product-images/${filename}` });
+    const name = `${randomUUID()}.${format.ext}`;
+    await ProductImage.create({ name, mime, data: req.body });
+    res.json({ ok: true, photo: `/api/product-images/${name}` });
   }));
 
   // Produtos desativados ficam guardados para preservar os pedidos antigos.
