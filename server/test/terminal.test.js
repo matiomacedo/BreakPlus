@@ -138,25 +138,47 @@ test('criar produtos ao mesmo tempo dá um id diferente a cada um', async () => 
   assert.equal(new Set(created.map((r) => r.body.product.itemId)).size, 4);
 });
 
-test('enviar uma foto nunca substitui a de outro produto com nome parecido', async () => {
-  const fs = require('fs'), path = require('path');
-  const { PRODUCT_IMAGES_DIR } = require('../src/product-images');
-  const upload = async (name, extra) => {
+test('trocar a foto de um produto apaga a antiga, exceto se outro produto a usar', async () => {
+  const { ProductImage } = require('../src/models');
+  const names = ['a.png', 'b.png'];
+  await ProductImage.create(names.map((name) => ({ name, mime: 'image/png', data: Buffer.from('x') })));
+  const [a, b] = names.map((name) => `/api/product-images/${name}`);
+  const edit = (id, photo) => terminal(`/products/${id}`, { method: 'PUT', body: { name: 'P', price: 1, photo } });
+  const stored = async () => (await ProductImage.find().sort('name')).map((image) => image.name);
+
+  await edit(1, a); await edit(2, a);
+  await edit(1, b);
+  assert.deepEqual(await stored(), ['a.png', 'b.png']);       // o produto 2 ainda usa a antiga
+  await edit(2, b);
+  assert.deepEqual(await stored(), ['b.png']);
+  await edit(2, b);
+  assert.deepEqual(await stored(), ['b.png']);                // editar sem trocar a foto não apaga nada
+});
+
+test('as fotos enviadas ficam na base de dados e nunca se substituem', async () => {
+  const { ProductImage } = require('../src/models');
+  const png = (extra) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from(extra)]);
+  const upload = async (body, type = 'image/png') => {
     const res = await fetch(baseUrl() + '/api/terminal/products/photo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/png', 'X-Product-Name': name, Authorization: 'Bearer ' + await staff() },
-      body: Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from(extra)]),
+      method: 'POST', headers: { 'Content-Type': type, Authorization: 'Bearer ' + await staff() }, body,
     });
-    return (await res.json()).photo;
+    return { status: res.status, ...(await res.json()) };
   };
-  const photos = [await upload('Teste Foto', 'um'), await upload('teste foto!', 'dois')];
-  try {
-    assert.notEqual(photos[0], photos[1]);
-    const first = Buffer.from(await (await fetch(baseUrl() + photos[0])).arrayBuffer());
-    assert.equal(first.subarray(8).toString(), 'um');
-  } finally {
-    for (const photo of new Set(photos)) fs.rmSync(path.join(PRODUCT_IMAGES_DIR, path.basename(photo)), { force: true });
-  }
+  const a = await upload(png('um')), b = await upload(png('dois'));
+  assert.notEqual(a.photo, b.photo);
+  assert.equal(await ProductImage.countDocuments({}), 2);
+
+  const res = await fetch(baseUrl() + a.photo);               // sem sessão: é um <img> nas duas apps
+  assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('x-content-type-options')], [200, 'image/png', 'nosniff']);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), png('um'));
+
+  const product = await terminal('/products', { body: { name: 'Café – grande', price: 1, photo: a.photo } });
+  assert.equal(product.body.product.photo, a.photo);
+
+  const fake = await upload(Buffer.from('<script>'));
+  assert.deepEqual([fake.status, fake.reason], [400, 'product_photo']);
+  assert.equal((await fetch(baseUrl() + '/api/product-images/nao-existe.png')).ok, false);
+  assert.equal((await fetch(baseUrl() + '/api/product-images/cafe.png')).status, 200);   // fotos que vêm no repositório
 });
 
 test('desativar produto mantém o nome para o histórico e impede novos pedidos', async () => {

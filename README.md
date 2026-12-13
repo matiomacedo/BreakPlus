@@ -313,7 +313,7 @@ node --test --test-concurrency=1 server/test/*.test.js
 ```
 
 Usa um MongoDB em memória, nunca a base de dados de `server/.env`. `--test-concurrency=1` evita que os
-testes com relógio simulado se influenciem entre si. São 142 testes, entre eles:
+testes com relógio simulado se influenciem entre si. São 143 testes, entre eles:
 
 - `student.test.js` — login, pedidos, cardápio da BD, horário (`closed`) e avaliações (403 e atualização);
 - `terminal.test.js` — proteção das rotas, resumo do dia e moderação das avaliações;

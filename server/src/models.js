@@ -48,6 +48,7 @@ const OrderSchema = new Schema({
 }, { timestamps: true });
 OrderSchema.index({ createdAt: -1 });                      // "Mais pedido" lê os pedidos dos últimos dias
 OrderSchema.index({ type: 1, status: 1, pickupAt: 1 });     // limpeza de reservas não levantadas
+OrderSchema.index({ readyAt: -1 });                        // tempo médio de preparação (lido em cada /state)
 const Order = model('Order', OrderSchema);
 
 /* Um café pago por um aluno e levantado por outro quando quiser.
@@ -111,4 +112,11 @@ const RatingSchema = new Schema({
 RatingSchema.index({ user: 1, productId: 1 }, { unique: true });
 const Rating = model('Rating', RatingSchema);
 
-module.exports = { User, Product, Order, Gift, Transaction, PushSubscription, Setting, Slot, Rating };
+// Fotos enviadas pelo terminal. Ficam na BD porque o disco do servidor (Render) é apagado em cada deploy.
+const ProductImage = model('ProductImage', new Schema({
+  name: { type: String, required: true, unique: true },
+  mime: { type: String, required: true },
+  data: { type: Buffer, required: true },
+}));
+
+module.exports = { User, Product, Order, Gift, Transaction, PushSubscription, Setting, Slot, Rating, ProductImage };
