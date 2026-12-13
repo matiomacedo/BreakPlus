@@ -14,7 +14,7 @@
    receberem a versão nova.
    ========================================================================== */
 
-const CACHE_VERSION = 'breakplus-v36';
+const CACHE_VERSION = 'breakplus-v37';
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
 
@@ -32,7 +32,6 @@ const APP_SHELL = [
   './shared/queue.js',
   './shared/util.js',
   './shared/api.js',
-  './shared/nozoom.js',
   './js/config.js',
   './js/auth.js',
   './js/store.js',

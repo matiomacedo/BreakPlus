@@ -244,6 +244,7 @@ const ACTIONS = {
 
   /* --- Café oferecido (issue #11) --- */
   'open-gift': () => {
+    if (stockOf(GIFT.itemId) === 0) return toast(giftError('stock'));   // esgotado ou desativado no terminal
     // "Voltar" do 2.º passo preserva o email e a mensagem já escritos.
     if (!state.gift) state.gift = { email: '', message: '', contact: null };
     openGiftEmailSheet();

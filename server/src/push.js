@@ -29,12 +29,19 @@ async function init() {
   } else {
     let doc = await Setting.findById('push');
     if (!doc || !doc.vapidPublicKey || !doc.vapidPrivateKey) {
+      // Dois servidores podem arrancar ao mesmo tempo (ex.: durante um deploy): só o primeiro grava
+      // e todos usam o par que ficou na base de dados, senão as subscrições do outro deixavam de servir.
       const generated = webpush.generateVAPIDKeys();
-      doc = await Setting.findByIdAndUpdate(
-        'push',
-        { vapidPublicKey: generated.publicKey, vapidPrivateKey: generated.privateKey },
-        { upsert: true, new: true, setDefaultsOnInsert: true },
-      );
+      try {
+        await Setting.updateOne(
+          { _id: 'push', vapidPrivateKey: null },
+          { $set: { vapidPublicKey: generated.publicKey, vapidPrivateKey: generated.privateKey } },
+          { upsert: true },
+        );
+      } catch (e) {
+        if (e.code !== 11000) throw e;                     // o outro servidor gravou primeiro
+      }
+      doc = await Setting.findById('push');
     }
     keys = { publicKey: doc.vapidPublicKey, privateKey: doc.vapidPrivateKey };
   }

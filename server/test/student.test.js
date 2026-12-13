@@ -160,6 +160,15 @@ test('pedir agora quando o bar está fechado é recusado', async () => {
   assert.equal(r.body.reason, 'closed');
 });
 
+test('pedir agora respeita os limites do horário (abre às 8:00, fecha às 20:00)', async () => {
+  const token = await login();
+  for (const [time, status] of [['07:59', 400], ['08:00', 200], ['19:59', 200], ['20:00', 400]]) {
+    clock.now = () => at(time);
+    const r = await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } });
+    assert.equal(r.status, status, time);
+  }
+});
+
 test('o primeiro pedido do dia recebe a senha 1 e as seguintes sobem; o número único continua a crescer', async () => {
   const token = await login();
   const a = (await call('/api/orders', { token, body: { type: 'now', items: { 1: 1 } } })).body.order;
@@ -410,7 +419,7 @@ test('a chave pública VAPID está disponível para o browser subscrever', async
 });
 
 test('subscrever e cancelar avisos exige sessão', async () => {
-  const sub = { endpoint: 'https://push.example/sub/1', keys: { p256dh: 'abc', auth: 'def' } };
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/sub/1', keys: { p256dh: 'abc', auth: 'def' } };
   const without = await call('/api/push/subscribe', { body: { subscription: sub } });
   assert.equal(without.status, 401);
   const cancel = await call('/api/push/unsubscribe', { body: { endpoint: sub.endpoint } });
@@ -420,7 +429,7 @@ test('subscrever e cancelar avisos exige sessão', async () => {
 test('a subscrição push fica guardada e é removida ao desligar os avisos', async () => {
   const { PushSubscription } = require('../src/models');
   const token = await login();
-  const subscription = { endpoint: 'https://push.example/sub/2', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/sub/2', keys: { p256dh: 'p256dh-key', auth: 'auth-key' } };
 
   const saved = await call('/api/push/subscribe', { token, body: { subscription } });
   assert.equal(saved.body.ok, true);
@@ -436,9 +445,39 @@ test('a subscrição push fica guardada e é removida ao desligar os avisos', as
   assert.equal(await PushSubscription.countDocuments({ endpoint: subscription.endpoint }), 0);
 });
 
+test('aceita subscrições dos serviços de push dos browsers', async () => {
+  const token = await login();
+  for (const endpoint of ['https://fcm.googleapis.com/fcm/send/a', 'https://updates.push.services.mozilla.com/wpush/v2/a',
+    'https://web.push.apple.com/a', 'https://wns2-db5p.notify.windows.com/w/?token=a']) {
+    const r = await call('/api/push/subscribe', { token, body: { subscription: { endpoint, keys: { p256dh: 'a', auth: 'b' } } } });
+    assert.equal(r.status, 200, endpoint);
+  }
+});
+
+test('dois servidores a arrancar ao mesmo tempo ficam com as mesmas chaves VAPID', async () => {
+  const { Setting } = require('../src/models');
+  const file = require.resolve('../src/push');
+  const cached = require.cache[file];
+  const fresh = () => { delete require.cache[file]; return require(file); };
+  try {
+    await Setting.deleteOne({ _id: 'push' });
+    const [a, b] = await Promise.all([fresh().publicKey(), fresh().publicKey()]);
+    assert.ok(a);
+    assert.equal(a, b);
+    assert.equal((await Setting.findById('push')).vapidPublicKey, a);
+  } finally {
+    require.cache[file] = cached;
+  }
+});
+
 test('uma subscrição inválida é recusada', async () => {
   const token = await login();
-  for (const subscription of [null, {}, { endpoint: 'http://inseguro.example', keys: { p256dh: 'a', auth: 'b' } }, { endpoint: 'https://x.example', keys: { p256dh: '', auth: 'b' } }]) {
+  for (const subscription of [null, {}, { endpoint: 'http://inseguro.example', keys: { p256dh: 'a', auth: 'b' } }, { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: '', auth: 'b' } },
+    // Só serviços de push conhecidos: o servidor faz um POST a este endereço.
+    { endpoint: 'https://interno.example/x', keys: { p256dh: 'a', auth: 'b' } },
+    { endpoint: 'https://fcm.googleapis.com.example/x', keys: { p256dh: 'a', auth: 'b' } },
+    { endpoint: 'https://fcm.googleapis.com@interno.example/x', keys: { p256dh: 'a', auth: 'b' } },
+    { endpoint: 'https://fcm.googleapis.com:8443/x', keys: { p256dh: 'a', auth: 'b' } }]) {
     const r = await call('/api/push/subscribe', { token, body: { subscription } });
     assert.deepEqual([r.status, r.body.reason], [400, 'bad_subscription']);
   }
@@ -457,7 +496,7 @@ test('o estado e o teste de Web Push contam os dispositivos subscritos', async (
 
   await call('/api/push/subscribe', {
     token,
-    body: { subscription: { endpoint: 'https://push.example/sub/test', keys: { p256dh: 'chave', auth: 'auth' } } },
+    body: { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/sub/test', keys: { p256dh: 'chave', auth: 'auth' } } },
   });
   const after = await call('/api/push/status', { token });
   assert.equal(after.body.subscriptions, 1);

@@ -25,7 +25,7 @@
 /* iOS faz zoom automático ao focar inputs com fonte < 16px. */
 input, textarea, select { font-size: 16px; }
 
-html { scroll-padding-top: env(safe-area-inset-top, 0px); touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   background: var(--bg);
@@ -33,7 +33,7 @@ body {
   font: 400 14px/20px 'Plus Jakarta Sans', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-  touch-action: pan-x pan-y;
+  touch-action: manipulation;
 }
 body.locked { overflow: hidden; }
 
@@ -240,7 +240,7 @@ body.has-tray .app { padding-bottom: calc(156px + env(safe-area-inset-bottom, 0p
 .rating-star { background: transparent; border: 0; color: var(--bd-strong); cursor: pointer; font-size: 36px; line-height: 1; padding: 4px; }
 .rating-star.on { color: #d99400; }
 .rating-label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
-.rating-comment { background: var(--card); border: 1px solid var(--bd); border-radius: 14px; color: var(--ink); font: inherit; padding: 12px; resize: vertical; width: 100%; }
+.rating-comment { background: var(--card); border: 1px solid var(--bd); border-radius: 14px; color: var(--ink); font: inherit; font-size: 16px; padding: 12px; resize: vertical; width: 100%; }
 
 
 /* 6. VISTA BAR ------------------------------------------------------------ */

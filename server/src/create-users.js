@@ -1,6 +1,6 @@
-/* Cria/atualiza as contas de teste IPVC sem apagar dados (pedidos, saldo e stock ficam intactos).
-   Uso: npm run users:create
-   As fotos ainda não existem: os caminhos abaixo apontam para ficheiros .png a criar em ProfilePictureUser/. */
+/* Cria as contas de teste IPVC que faltam, sem apagar dados (pedidos, saldo e stock ficam intactos).
+   Numa conta que já existe só atualiza o nome, o papel e a foto: nunca a password, o PIN ou o bloqueio.
+   Uso: npm run users:create */
 require('dotenv').config();
 const mongoose = require('mongoose');
 const { User } = require('./models');
@@ -12,21 +12,21 @@ const USERS = [
     email: 'goncalo.rodrigues@ipvc.pt',
     password: 'Goncalo24brites$',
     pin: '6748',
-    avatar: '/ProfilePictureUser/goncalo-rodrigues.png',
+    avatar: '/ProfilePictureUser/goncalo-rodrigues.jpg',
   },
   {
     name: 'Tiago Amorim Jacome',
     email: 'tiagojacome@ipvc.pt',
     password: 'tiago1234',
     pin: '1234',
-    avatar: '/ProfilePictureUser/tiago-jacome.png',
+    avatar: '/ProfilePictureUser/tiago-jacome.jpg',
   },
   {
     name: 'Matio Macedo',
     email: 'matiomacedo@ipvc.pt',
     password: 'matio1234',
     pin: '1234',
-    avatar: '/ProfilePictureUser/matio-macedo.png',
+    avatar: '/ProfilePictureUser/matio-macedo.jpg',
   },
 ];
 
@@ -35,24 +35,20 @@ const USERS = [
   await mongoose.connect(process.env.MONGODB_URI);
 
   for (const u of USERS) {
-    await User.updateOne(
+    const result = await User.updateOne(
       { email: u.email.toLowerCase().trim() },
       {
         $set: {
           name: u.name,
           role: 'student',
           roleLabel: 'Estudante',
-          passwordHash: hash(u.password),
-          pinHash: hash(u.pin),
           avatar: u.avatar,
-          failCount: 0,
-          lockUntil: null,
         },
-        $setOnInsert: { balance: 10 },
+        $setOnInsert: { passwordHash: hash(u.password), pinHash: hash(u.pin), balance: 10 },
       },
       { upsert: true },
     );
-    console.log(`Conta pronta: ${u.email} (PIN ${u.pin})`);
+    console.log(result.upsertedCount ? `Conta criada: ${u.email} (PIN ${u.pin})` : `Conta já existia (password e PIN mantidos): ${u.email}`);
   }
 
   await mongoose.disconnect();

@@ -1,7 +1,7 @@
 /* Terminal do bar: exige a sessão de uma funcionária (papel "staff"). */
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, stopServer, resetData, call, login, terminal, staff } = require('./helpers');
+const { startServer, stopServer, resetData, call, login, terminal, staff, baseUrl } = require('./helpers');
 
 const { Product, Rating, User, Order } = require('../src/models');
 const { clock, lisbonDateKey, lisbonEpoch } = require('../src/time');
@@ -60,7 +60,7 @@ test('a sessão de uma funcionária não serve para as rotas da app dos alunos (
   for (const [path, body] of [
     ['/api/state', undefined], ['/api/menu', undefined], ['/api/slots', undefined], ['/api/orders/mine', undefined],
     ['/api/orders', { type: 'now', items: { 1: 1 } }], ['/api/wallet/topup', { amount: 50 }],
-    ['/api/push/subscribe', { subscription: { endpoint: 'https://push.example/x', keys: { p256dh: 'a', auth: 'b' } } }],
+    ['/api/push/subscribe', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'a', auth: 'b' } } }],
   ]) {
     const r = await call(path, { token, body });
     assert.deepEqual([path, r.status, r.body.reason], [path, 403, 'forbidden']);
@@ -116,6 +116,47 @@ test('o terminal cria e edita produtos com validação do nome e do preço', asy
   const invalidPrice = await terminal('/products', { body: { ...payload, price: 0 } });
   assert.deepEqual([missingName.status, missingName.body.reason], [400, 'product_name']);
   assert.deepEqual([invalidPrice.status, invalidPrice.body.reason], [400, 'product_price']);
+
+  for (const [change, reason] of [
+    [{ name: 'a'.repeat(101) }, 'product_name'],
+    [{ periods: ['Brunch'] }, 'product_periods'],             // não existe nos filtros da app: ficava invisível
+    [{ photo: 'http://externo.example/x.png' }, 'product_photo'],
+    [{ photo: 'javascript:alert(1)' }, 'product_photo'],
+    [{ photo: 'images/../server/.env' }, 'product_photo'],
+  ]) {
+    const r = await terminal('/products', { body: { ...payload, ...change } });
+    assert.deepEqual([r.status, r.body.reason], [400, reason], JSON.stringify(change));
+  }
+  for (const photo of ['', 'images/tosta-mista-pão-rustico.png', '/api/product-images/sopa.png', 'https://cdn.example/x.png']) {
+    assert.equal((await terminal('/products', { body: { ...payload, photo } })).status, 201, photo);
+  }
+});
+
+test('criar produtos ao mesmo tempo dá um id diferente a cada um', async () => {
+  const created = await Promise.all(['A', 'B', 'C', 'D'].map((name) => terminal('/products', { body: { name, price: 1 } })));
+  assert.deepEqual(created.map((r) => r.status), [201, 201, 201, 201]);
+  assert.equal(new Set(created.map((r) => r.body.product.itemId)).size, 4);
+});
+
+test('enviar uma foto nunca substitui a de outro produto com nome parecido', async () => {
+  const fs = require('fs'), path = require('path');
+  const { PRODUCT_IMAGES_DIR } = require('../src/product-images');
+  const upload = async (name, extra) => {
+    const res = await fetch(baseUrl() + '/api/terminal/products/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png', 'X-Product-Name': name, Authorization: 'Bearer ' + await staff() },
+      body: Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from(extra)]),
+    });
+    return (await res.json()).photo;
+  };
+  const photos = [await upload('Teste Foto', 'um'), await upload('teste foto!', 'dois')];
+  try {
+    assert.notEqual(photos[0], photos[1]);
+    const first = Buffer.from(await (await fetch(baseUrl() + photos[0])).arrayBuffer());
+    assert.equal(first.subarray(8).toString(), 'um');
+  } finally {
+    for (const photo of new Set(photos)) fs.rmSync(path.join(PRODUCT_IMAGES_DIR, path.basename(photo)), { force: true });
+  }
 });
 
 test('desativar produto mantém o nome para o histórico e impede novos pedidos', async () => {
@@ -366,7 +407,7 @@ test('quando o pedido fica pronto o servidor envia Web Push ao aluno', async () 
   const order = await placeNow(token, { 1: 1 });
   await call('/api/push/subscribe', {
     token,
-    body: { subscription: { endpoint: 'https://push.example/sub/ready', keys: { p256dh: 'chave', auth: 'auth' } } },
+    body: { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/sub/ready', keys: { p256dh: 'chave', auth: 'auth' } } },
   });
 
   const sent = [];
@@ -386,7 +427,7 @@ test('quando o pedido fica pronto o servidor envia Web Push ao aluno', async () 
 
   assert.equal(sent.length, 1);
   assert.equal(sent[0].payload.title, `Pedido #${order.ticket} pronto!`);   // a senha do dia, não o número interno
-  assert.equal(sent[0].subscription.endpoint, 'https://push.example/sub/ready');
+  assert.equal(sent[0].subscription.endpoint, 'https://fcm.googleapis.com/fcm/send/sub/ready');
 });
 
 test('chamar a senha e anular também enviam Web Push', async () => {
@@ -395,7 +436,7 @@ test('chamar a senha e anular também enviam Web Push', async () => {
   const order = await placeNow(token, { 1: 1 });
   await call('/api/push/subscribe', {
     token,
-    body: { subscription: { endpoint: 'https://push.example/sub/call', keys: { p256dh: 'chave', auth: 'auth' } } },
+    body: { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/sub/call', keys: { p256dh: 'chave', auth: 'auth' } } },
   });
 
   const sent = [];

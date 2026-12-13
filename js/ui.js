@@ -56,7 +56,7 @@ function riseIn(elements) {
 const badgeHTML = (badge) => `<span class="b ${escapeHtml(badge.style || '')}">${escapeHtml(badge.text)}</span>`;
 const badgesHTML = (badges) => `<div class="bd">${badges.map(badgeHTML).join('')}</div>`;
 const chipHTML = (action, value, isOn) =>
-  `<button class="chip ${isOn ? 'on' : ''}" data-action="${action}" data-value="${value}" aria-pressed="${isOn}">${value}</button>`;
+  `<button class="chip ${isOn ? 'on' : ''}" data-action="${action}" data-value="${escapeHtml(value)}" aria-pressed="${isOn}">${escapeHtml(value)}</button>`;
 
 /** Fotografia de perfil: aceita um URL/path completo ou só o nome em ProfilePictureUser/. */
 function avatarSrc(avatar) {
@@ -85,29 +85,13 @@ function renderHeader() {
 function renderBarInfo() {
   const hours = `${BAR.open}–${BAR.close}`;
   $('#bar-name').textContent = BAR.name;
-  const parts = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Lisbon',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-}).formatToParts(new Date());
+  const status = isPaused()
+    ? 'Pedidos na hora em pausa'
+    : barIsOpenNow()
+      ? 'Aberto agora'
+      : `Fechado · abre às ${BAR.open}`;
 
-const hour = parts.find((p) => p.type === 'hour').value;
-const minute = parts.find((p) => p.type === 'minute').value;
-const current = toMinutes(`${hour}:${minute}`);
-const open = toMinutes(BAR.open);
-const close = toMinutes(BAR.close);
-const openNow = open <= close
-  ? current >= open && current < close
-  : current >= open || current < close;
-
-const status = isPaused()
-  ? `Pedidos na hora em pausa`
-  : openNow
-    ? 'Aberto agora'
-    : `Fechado · abre às ${BAR.open}`;
-
-$('#bar-hours').textContent = `${status} · ${hours}`;
+  $('#bar-hours').textContent = `${status} · ${hours}`;
   $('#bar-wait').textContent = 'Fila: ' + Store.waitText();
   $('#paused-note').hidden = !isPaused();
   document.querySelector('.cap .dot').classList.toggle('paused', isPaused());
@@ -190,15 +174,18 @@ function productImageHTML(item, stock) {
 }
 
 function allergenInfoHTML(item, compact = false) {
-  const entries = (Array.isArray(item.allergens) ? item.allergens : [])
+  // Falta de informação nunca pode parecer "sem alergénios".
+  if (!Array.isArray(item.allergens)) return '<p class="allergen-note">Informação de alergénios indisponível</p>';
+
+  const entries = item.allergens
     .map((id) => ALLERGENS.find((allergen) => allergen.id === id))
     .filter(Boolean);
 
-  if (!entries.length) return '<p class="allergen-note">Sem alergénios</p>';
+  if (!entries.length) return '<p class="allergen-note">Sem alergénios registados</p>';
 
   if (compact) {
     const names = entries.map((allergen) =>
-      `<span aria-label="${escapeHtml(allergen.name)}">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}`
+      `<span aria-hidden="true">${escapeHtml(allergen.icon)}</span> ${escapeHtml(allergen.name)}`
     ).join(' · ');
     return `<p class="allergen-note"><b>Contém:</b> ${names}</p>`;
   }
@@ -654,12 +641,15 @@ const closeButtonHTML = (label = 'Fechar', cls = 'ghost') =>
   `<button class="${cls} cta-full cta-spaced" data-action="close-sheet">${label}</button>`;
 
 function openFiltersSheet() {
+  // Inclui as categorias que só existem na base de dados, senão esses produtos não tinham filtro.
+  const categories = [...new Set([...CATEGORIES,
+    ...allItems().filter((item) => item.active !== false && item.category).map((item) => item.category)])];
   openSheet(`
     <h2>Filtrar</h2>
     <div class="cl cl-first">Período</div>
     <div class="chips">${PERIODS.map((p) => chipHTML('set-period', p, p === state.period)).join('')}</div>
     <div class="cl">Categoria</div>
-    <div class="chips">${CATEGORIES.map((c) => chipHTML('set-category', c, c === state.category)).join('')}</div>
+    <div class="chips">${categories.map((c) => chipHTML('set-category', c, c === state.category)).join('')}</div>
     <div class="acts">
       <button class="ghost" data-action="clear-filters">Limpar</button>
       <button class="cta" id="filters-apply" data-action="close-sheet"></button>
